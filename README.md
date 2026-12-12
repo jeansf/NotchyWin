@@ -19,16 +19,16 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 - Pílula discreta em jogos e vídeos em tela cheia.
 - Janela de configurações, som próprio, apps ignorados, iniciar com o Windows.
 
-## Instalar (uma vez só)
+## Instalar
 
-1. **Instale o .NET SDK** (se ainda não tiver). Abra o Terminal e rode:
-   `winget install Microsoft.DotNet.SDK.10`
-2. Dê dois cliques em **`COMPILAR.bat`**. Ele gera `dist\NotchyWin.exe` e já abre o programa.
-3. **Permita o acesso às notificações.** Na primeira vez, o Windows abre *Privacidade e segurança > Notificações*. Ative o acesso às notificações e permita que os apps leiam as suas notificações. O Notchy percebe sozinho quando você liberar.
-4. **Desligue os banners do Windows:** *Configurações > Sistema > Notificações > Não incomodar* = **Ativado**.
+1. **Baixe o instalador** `NotchyWin-<versão>-x64.msi` em [Releases](https://github.com/jeansf/NotchyWin/releases) e dê dois cliques. Ele instala só para o seu usuário (não pede administrador), já traz tudo o que precisa (não precisa instalar o .NET), cria o atalho no menu Iniciar, deixa o Notchy iniciando com o Windows e abre o programa. Para atualizar, é só instalar a versão nova por cima; para remover, use *Configurações > Aplicativos*.
+   - Como o instalador não tem assinatura digital paga, o Windows SmartScreen pode avisar "O Windows protegeu o computador". Clique em *Mais informações > Executar assim mesmo*.
+   - Prefere compilar? Veja [Compilar](#compilar) abaixo.
+2. **Permita o acesso às notificações.** Na primeira vez, o Windows abre *Privacidade e segurança > Notificações*. Ative o acesso às notificações e permita que os apps leiam as suas notificações. O Notchy percebe sozinho quando você liberar.
+3. **Desligue os banners do Windows:** *Configurações > Sistema > Notificações > Não incomodar* = **Ativado**.
    Em *Definir notificações prioritárias*, tire os apps da lista para nenhum deles furar o bloqueio.
    Assim o Windows deixa de mostrar o banner feio e manda tudo direto para a central em silêncio. O Notchy lê de lá e mostra a ilha (com som próprio, se você quiser).
-5. Clique com o botão direito no ícone do Notchy na bandeja e marque **Iniciar com o Windows**.
+4. Pronto. Para não iniciar com o Windows, desmarque **Iniciar com o Windows** no menu do ícone da bandeja.
 
 ## Como usar
 
@@ -41,7 +41,14 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 | Clique esquerdo no ícone da bandeja | Reabre as últimas notificações na ilha |
 | **Dois cliques** no ícone da bandeja | Abre o **Histórico** com tudo o que chegou |
 
-Em jogos e vídeos em tela cheia, aparece só uma pílula fina (ícone + título + contador). Passe o mouse em cima para expandir. A ilha aparece no monitor onde está a janela em foco.
+### Em jogos
+
+A ilha funciona como um overlay por cima do jogo: não rouba o foco nem o mouse do jogo, aparece no monitor onde o jogo está e volta para cima na hora em que o jogo ganha o foco. Em jogos e vídeos em tela cheia aparece só uma pílula fina (ícone + título + contador); passe o mouse em cima para expandir.
+
+- **Janela sem bordas (borderless / "tela cheia em janela")**: a ilha aparece normalmente. É o modo recomendado.
+- **Tela cheia exclusiva**: o Windows não deixa nenhuma janela aparecer por cima. O Notchy percebe isso, toca o som (se *Som em tela cheia* estiver ligado), guarda as notificações e mostra todas assim que você sair do jogo ou der Alt+Tab. Elas também ficam no histórico.
+
+Diferente do overlay do Discord, o Notchy **não injeta nada dentro do jogo**, então não tem risco com anti-cheat.
 
 ### Histórico
 
@@ -72,13 +79,27 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 
 ## Limitações (do próprio Windows)
 
-- **Jogos em tela cheia exclusiva** não deixam nenhuma janela ficar por cima. Use *Janela sem bordas* (borderless) no jogo. A maioria dos jogos atuais já usa esse modo.
+- **Jogos em tela cheia exclusiva** não deixam nenhuma janela ficar por cima (as notificações aparecem quando você sai do jogo). Use *Janela sem bordas* (borderless) no jogo. A maioria dos jogos atuais já usa esse modo.
 - Botões e o campo de resposta rápida das notificações não aparecem. Clicar abre o app, mas não a conversa específica.
 - As imagens são lidas do banco de notificações do próprio Windows. Se o app apagar o arquivo da imagem antes, ou a imagem vier de um endereço que não abre, a notificação aparece só com o texto.
 - Programas antigos que não usam o sistema de notificações do Windows (balões próprios) não são capturados.
 - Apps sem pacote não recebem o aviso instantâneo do Windows, então o Notchy confere a lista a cada 0,3 s (`intervaloLeituraMs`). O uso de CPU é desprezível.
 
 Se algo der errado, veja `%AppData%\NotchyWin\log.txt`. Os dados ficam em `%AppData%\NotchyWin` (configurações, `historico.json`, ícones e imagens).
+
+## Compilar
+
+O build oficial roda no **GitHub Actions** ([.github/workflows/build.yml](.github/workflows/build.yml)): todo push na `main` compila e gera o MSI (fica em *Actions > execução > Artifacts*). Para publicar uma versão com download em *Releases*, crie uma tag:
+
+```powershell
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Na sua máquina (precisa do [.NET SDK 8+](https://dotnet.microsoft.com/download)):
+
+- **Só testar o app**: dois cliques em `COMPILAR.bat` (gera `dist\NotchyWin.exe` e abre).
+- **Gerar o instalador**: `powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.2.0` (gera `out\NotchyWin-1.2.0-x64.msi`; é o mesmo script do GitHub Actions).
 
 ## Licença
 

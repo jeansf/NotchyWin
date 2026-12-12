@@ -19,6 +19,14 @@ Start-Process ".\dist\NotchyWin.exe"
 - Não há testes automatizados. Erros de XAML (estilos, templates, bindings) **só aparecem quando a janela abre**, não na compilação. Depois de mexer em XAML, avise o usuário que vale abrir a tela para conferir, ou prefira construções XAML simples e conhecidas.
 - Logs de erro: `%AppData%\NotchyWin\log.txt` (use `Log.Error(ex)` / `Log.Info(...)`, definidos em `Settings.cs`).
 
+## Instalador e CI
+
+- `installer/`: projeto WiX Toolset 5 (`NotchyWin.Installer.wixproj` + `Package.wxs`). MSI **por usuário** (`Scope="perUser"`, `%LocalAppData%\Programs\NotchyWin`, sem administrador), atalho no menu Iniciar, valor `HKCU\...\Run\NotchyWin` (iniciar com o Windows), `util:CloseApplication` fecha o app antes de trocar o exe, abre o app no fim. No perfil do usuário o Windows Installer exige KeyPath em HKCU: por isso cada componente tem um `RegistryValue` como KeyPath (o do exe tem GUID fixo). **Nunca mude o `UpgradeCode`**; não reutilize GUIDs fixos em outro componente.
+- `installer/build.ps1 -Version X.Y.Z`: publica o app **self-contained** de arquivo único em `publish/` e gera `out/NotchyWin-X.Y.Z-x64.msi`. É o mesmo script usado no CI; mantenha a lógica de build nele, não no YAML.
+- `.github/workflows/build.yml`: `windows-latest`, .NET 8; push/PR na `main` → MSI como artefato (versão `1.0.<run>`); tag `vX.Y.Z` → também cria Release com o MSI (`gh release create`). Versão do MSI: X.Y.Z com cada parte ≤ 65535.
+- `COMPILAR.bat`/`dist/` continuam para testar rápido na máquina (framework-dependent). Para lançar versão: commit na `main`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
+- Git nesta máquina: MinGit portátil em `C:\Users\jeanf\Tools\MinGit\cmd\git.exe` (fora do PATH); push via SSH com a chave `id_ed25519`.
+
 ## Armadilhas do projeto
 
 - **WPF + WinForms juntos** (`UseWPF` e `UseWindowsForms` no csproj; WinForms é usado só para o ícone da bandeja). Nomes como `Border`, `Button`, `Panel`, `Application`, `MessageBox`, `Point` existem nos dois. `ImplicitUsings` está desligado: importe os namespaces explicitamente e, nos arquivos que já têm `using System.Windows.Controls.Primitives` etc., prefira nome completo (`System.Windows.Controls.Border`) a adicionar um `using` que gere ambiguidade. Em `TrayIcon.cs` o WinForms entra com alias (`WinForms.`, `Drawing.`).
@@ -42,7 +50,9 @@ Start-Process ".\dist\NotchyWin.exe"
 | `Media.cs` | `WpnDatabase`: lê só-leitura o banco de notificações do Windows (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`) via `winsqlite3.dll` do sistema (P/Invoke, sem NuGet), porque a API `UserNotificationListener` só dá texto; a tabela `Notification` tem `Id` (= `UserNotification.Id`), `Payload` (XML do toast). `NotificationMedia`: acha `<image>` no XML (hero/inline = `Picture`; `appLogoOverride` ou template antigo `ToastImage*` = `Avatar`), resolve `file:///`, caminho absoluto, `ms-appdata:///`, `ms-appx:///` (pasta do pacote via `PackageManager`) e baixa `http(s)`; salva cópias reduzidas em `%AppData%\NotchyWin\imagens`. **Coleta (`Collect`) acontece antes de remover da central**, senão o app pode apagar o arquivo. `IconTools.Normalize`: padroniza ícones (corta transparência, 96 px; ícone "cheio" ocupa tudo, os outros ficam com 66%), usado no watcher e no `IconStore`. |
 | `DemoCapture.cs` | Modo escondido `NotchyWin.exe --captura <pasta>`: pasta de dados temporária (`Settings.FolderOverride`), sem watcher, dados de exemplo inventados; salva `ilha.png`, `historico.png`, `configuracoes.png`, `preview.png` e fecha. Use para **regerar os prints de `docs/`** depois de mudar o visual (nunca tire print da tela real: tem notificações pessoais). |
 | `TrayIcon.cs` | Ícone e menu escuro da bandeja (WinForms `NotifyIcon`): Histórico…, mostrar últimas, pausar, iniciar com o Windows (chave `HKCU\...\Run`), Configurações…, notificações do Windows, sair. Um clique = `ShowRecent()` (espera o tempo de duplo clique); dois cliques = `OpenHistory()`. Tooltip mostra quantas não lidas. |
-| `Native.cs` | P/Invoke: posicionar/topmost, janela sem ativação, monitor alvo e DPI, detectar tela cheia, tocar som, abrir app por AUMID, abrir URI. |
+| `Native.cs` | P/Invoke: posicionar/topmost, janela sem ativação, monitor alvo e DPI, detectar tela cheia (`IsForegroundFullscreen` = janela cobre o monitor; `IsExclusiveFullscreen` = `SHQueryUserNotificationState` D3D exclusivo), gancho `EVENT_SYSTEM_FOREGROUND` (`HookForegroundChanges`), tocar som, abrir app por AUMID, abrir URI. |
+
+**Overlay em jogos** (`IslandWindow`): janela topmost + `WS_EX_NOACTIVATE`/`TOOLWINDOW` (não rouba foco); reafirma topmost a cada 400 ms enquanto visível e na hora em que outra janela ganha o foco (gancho). Em tela cheia **exclusiva** nada aparece por cima: `Push` guarda em `_pending` e mostra quando sai (gancho de foco + checagem a cada 2 s). **Não** fazer injeção de DLL/hook de DirectX estilo Discord (risco de ban por anti-cheat). Ficar acima de outras janelas topmost exigiria `uiAccess="true"` no manifesto, o que só funciona com exe assinado por certificado confiável e instalado em `Program Files` (MSI por máquina).
 | `app.manifest`, `app.ico` | Manifesto (DPI) e ícone do exe. |
 
 Fluxo: `NotificationWatcher` → evento `NotificationArrived` → `App.History.Add` (sempre, mesmo pausado) → se não for `Imported` e não estiver pausado, `IslandWindow.Push` → agrupa, anima, some após `duracaoSegundos`.
@@ -78,5 +88,6 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 
 - 2026-12-11: estilos movidos para `Theme.xaml`; criado o histórico persistente (`History.cs`, `HistoryWindow`), duplo clique na bandeja abre o histórico, opção `limparCentral` remove da central do Windows o que já foi guardado.
 - 2026-12-11: imagens das notificações (foto anexada e avatar) na ilha e no histórico; ícones padronizados (`IconTools`); topo do histórico com botões de ícone, filtro Todas/Não lidas e barra de confirmação; `--historico` e `--captura`; `LEIA-ME.md` virou `README.md` com prints; licença MIT.
+- 2026-12-11: overlay em jogos reforçado (gancho de foco, topmost 400 ms, fila durante tela cheia exclusiva); instalador MSI (WiX 5, por usuário, self-contained) e build no GitHub Actions com Release por tag.
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

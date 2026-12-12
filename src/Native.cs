@@ -50,6 +50,36 @@ namespace NotchyWin
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
         [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
         [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode)] static extern bool PlaySoundApi(string? sound, IntPtr module, uint flags);
+        [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventProc proc, uint idProcess, uint idThread, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+
+        public delegate void WinEventProc(IntPtr hook, uint evt, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+        const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
+        const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
+
+        /// <summary>
+        /// Avisa sempre que outra janela ganha o foco (ex.: o jogo). Precisa ser chamado numa thread com fila de
+        /// mensagens (a da interface). Guarde o delegate enquanto o gancho existir.
+        /// </summary>
+        public static IntPtr HookForegroundChanges(WinEventProc proc) =>
+            SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, proc, 0, 0,
+                            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+
+        public static void Unhook(IntPtr hook)
+        {
+            if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+        }
+
+        /// <summary>
+        /// Jogo em tela cheia EXCLUSIVA (Direct3D): o Windows não deixa nenhuma janela aparecer por cima.
+        /// Em janela sem bordas isto é false e a ilha aparece normalmente.
+        /// </summary>
+        public static bool IsExclusiveFullscreen()
+        {
+            try { return SHQueryUserNotificationState(out int state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN; }
+            catch { return false; }
+        }
 
         /// <summary>Janela que nunca rouba o foco e não aparece no Alt+Tab.</summary>
         public static void MakeNoActivateToolWindow(IntPtr hwnd)

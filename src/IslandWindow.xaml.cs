@@ -29,7 +29,13 @@ namespace NotchyWin
         readonly ObservableCollection<NotificationGroup> _groups = new ObservableCollection<NotificationGroup>();
         readonly List<NotificationItem> _history = new List<NotificationItem>();
         readonly DispatcherTimer _tick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
-        readonly DispatcherTimer _topmost = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        // reafirma "por cima de tudo" enquanto visível (jogos às vezes se colocam por cima ao ganhar foco)
+        readonly DispatcherTimer _topmost = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        // notificações que chegaram durante tela cheia exclusiva; aparecem quando o jogo sai dela
+        readonly List<NotificationItem> _pending = new List<NotificationItem>();
+        readonly DispatcherTimer _pendingCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        Native.WinEventProc? _foregroundProc;
+        IntPtr _foregroundHook;
         readonly IEasingFunction _spring = new SpringEase();
         readonly IEasingFunction _soft = new CubicEase { EasingMode = EasingMode.EaseOut };
         readonly IEasingFunction _inOut = new CubicEase { EasingMode = EasingMode.EaseInOut };
@@ -49,6 +55,7 @@ namespace NotchyWin
             Shell.SizeChanged += (_, _) => UpdateShape();
             _tick.Tick += OnTick;
             _topmost.Tick += (_, _) => Native.MakeTopmost(_hwnd);
+            _pendingCheck.Tick += (_, _) => FlushPending();
             ApplySettings();
         }
 
@@ -57,6 +64,43 @@ namespace NotchyWin
             base.OnSourceInitialized(e);
             _hwnd = new WindowInteropHelper(this).Handle;
             Native.MakeNoActivateToolWindow(_hwnd);
+
+            // Quando o jogo (ou qualquer janela) ganha o foco, a ilha volta para cima na hora.
+            _foregroundProc = (_, _, _, _, _, _, _) => OnForegroundChanged();
+            _foregroundHook = Native.HookForegroundChanges(_foregroundProc);
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            Native.Unhook(_foregroundHook);
+            _foregroundHook = IntPtr.Zero;
+            base.OnClosed(e);
+        }
+
+        void OnForegroundChanged()
+        {
+            if (_phase != Phase.Hidden)
+            {
+                Native.MakeTopmost(_hwnd);
+                // reafirma de novo logo depois: alguns jogos se colocam por cima um instante após ganhar o foco
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => Native.MakeTopmost(_hwnd)));
+            }
+            FlushPending();
+        }
+
+        /// <summary>Mostra o que ficou guardado durante a tela cheia exclusiva, quando ela termina.</summary>
+        void FlushPending()
+        {
+            if (_pending.Count == 0)
+            {
+                _pendingCheck.Stop();
+                return;
+            }
+            if (Native.IsExclusiveFullscreen()) return;
+            _pendingCheck.Stop();
+            var items = _pending.ToList();
+            _pending.Clear();
+            foreach (var item in items) Push(item, playSound: false, record: true);
         }
 
         public void ApplySettings()
@@ -79,6 +123,17 @@ namespace NotchyWin
         {
             var s = App.Settings;
             bool fullscreen = Native.IsForegroundFullscreen();
+
+            // Tela cheia exclusiva: nenhuma janela aparece por cima. Toca o som (se permitido) e guarda
+            // para mostrar quando o jogo sair da tela cheia (ou ao dar Alt+Tab).
+            if (Native.IsExclusiveFullscreen() && item.AppId != NotificationItem.InternalAppId)
+            {
+                if (playSound && s.Som && s.SomEmTelaCheia) Native.PlayNotificationSound(s.ArquivoSom);
+                _pending.Add(item);
+                if (_pending.Count > 30) _pending.RemoveAt(0);
+                _pendingCheck.Start();
+                return;
+            }
 
             if (record && item.AppId != NotificationItem.InternalAppId)
             {
