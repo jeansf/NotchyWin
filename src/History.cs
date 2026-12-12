@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace NotchyWin
+{
+    /// <summary>Uma notificação guardada no histórico (salva em historico.json).</summary>
+    public sealed class HistoryEntry : INotifyPropertyChanged
+    {
+        static readonly CultureInfo PtBr = new CultureInfo("pt-BR");
+        bool _read;
+        ImageSource? _icon;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        [JsonPropertyName("idWindows")] public uint WinId { get; set; }
+        [JsonPropertyName("appId")] public string AppId { get; set; } = "";
+        [JsonPropertyName("app")] public string AppName { get; set; } = "";
+        [JsonPropertyName("titulo")] public string Title { get; set; } = "";
+        [JsonPropertyName("texto")] public string Body { get; set; } = "";
+        [JsonPropertyName("quando")] public DateTimeOffset Time { get; set; }
+        [JsonPropertyName("imagem")] public string PictureFile { get; set; } = "";
+        [JsonPropertyName("avatar")] public string AvatarFile { get; set; } = "";
+
+        ImageSource? _picture, _avatar;
+        bool _pictureLoaded, _avatarLoaded;
+
+        /// <summary>Carregada só quando o item aparece na tela (a lista é virtualizada).</summary>
+        [JsonIgnore]
+        public ImageSource? Picture
+        {
+            get
+            {
+                if (!_pictureLoaded) { _pictureLoaded = true; _picture = NotificationMedia.Load(PictureFile); }
+                return _picture;
+            }
+        }
+
+        [JsonIgnore]
+        public ImageSource? Avatar
+        {
+            get
+            {
+                if (!_avatarLoaded) { _avatarLoaded = true; _avatar = NotificationMedia.Load(AvatarFile); }
+                return _avatar;
+            }
+        }
+
+        [JsonIgnore] public bool HasPicture => PictureFile.Length > 0 && Picture != null;
+        [JsonIgnore] public bool HasAvatar => AvatarFile.Length > 0 && Avatar != null;
+
+        internal void SetMedia(ImageSource? picture, ImageSource? avatar)
+        {
+            _picture = picture;
+            _avatar = avatar;
+            _pictureLoaded = _avatarLoaded = true;
+        }
+
+        internal void DeleteMedia()
+        {
+            NotificationMedia.Delete(PictureFile);
+            NotificationMedia.Delete(AvatarFile);
+        }
+
+        [JsonPropertyName("lida")]
+        public bool Read
+        {
+            get => _read;
+            set
+            {
+                if (_read == value) return;
+                _read = value;
+                Raise(nameof(Read));
+                Raise(nameof(Unread));
+            }
+        }
+
+        [JsonIgnore] public bool Unread => !Read;
+
+        [JsonIgnore]
+        public ImageSource? Icon
+        {
+            get => _icon;
+            set
+            {
+                _icon = value;
+                Raise(nameof(Icon));
+                Raise(nameof(HasIcon));
+            }
+        }
+
+        [JsonIgnore] public bool HasIcon => Icon != null;
+        [JsonIgnore] public bool HasBody => !string.IsNullOrWhiteSpace(Body);
+        [JsonIgnore] public string GroupKey => string.IsNullOrEmpty(AppId) ? AppName : AppId;
+        [JsonIgnore] public bool CanOpen => AppId.Length > 0 && AppId != NotificationItem.InternalAppId;
+        [JsonIgnore] public string Initial => AppName.Trim().Length > 0 ? AppName.Trim().Substring(0, 1).ToUpperInvariant() : "•";
+        [JsonIgnore] public Brush AvatarBrush => Palette.For(AppName);
+        [JsonIgnore] public string TimeText => Time.LocalDateTime.ToString("HH:mm");
+
+        /// <summary>Cabeçalho do grupo na janela: "Hoje", "Ontem" ou a data.</summary>
+        [JsonIgnore]
+        public string DayText
+        {
+            get
+            {
+                var day = Time.LocalDateTime.Date;
+                var today = DateTime.Today;
+                if (day == today) return "Hoje";
+                if (day == today.AddDays(-1)) return "Ontem";
+                string text = day.ToString(day.Year == today.Year ? "dddd, d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", PtBr);
+                return char.ToUpper(text[0], PtBr) + text.Substring(1);
+            }
+        }
+
+        void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    /// <summary>
+    /// Histórico de tudo que o Notchy detectou. Fica em %AppData%\NotchyWin\historico.json,
+    /// mais novo primeiro, no máximo <see cref="Max"/> itens. Só pode ser usado na thread da interface.
+    /// </summary>
+    internal sealed class NotificationHistory
+    {
+        public const int Max = 1000;
+
+        static readonly JsonSerializerOptions Options = new JsonSerializerOptions
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            PropertyNameCaseInsensitive = true
+        };
+
+        readonly DispatcherTimer _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        readonly IconStore _icons = new IconStore();
+
+        public ObservableCollection<HistoryEntry> Items { get; } = new ObservableCollection<HistoryEntry>();
+
+        /// <summary>Disparado quando algo muda (novo item, lido, removido).</summary>
+        public event Action? Changed;
+
+        public int UnreadCount => Items.Count(i => !i.Read);
+
+        static string FilePath => Path.Combine(Settings.Folder, "historico.json");
+
+        public NotificationHistory()
+        {
+            _saveTimer.Tick += (_, _) => SaveNow();
+        }
+
+        public void Load()
+        {
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                var list = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(FilePath), Options);
+                if (list == null) return;
+                foreach (var e in list.OrderByDescending(e => e.Time).Take(Max))
+                {
+                    e.Icon = _icons.Get(e.GroupKey);
+                    Items.Add(e);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+        }
+
+        public void Add(NotificationItem item)
+        {
+            if (item.AppId == NotificationItem.InternalAppId) return;
+            if (IsKnown(item))
+            {
+                NotificationMedia.Delete(item.PictureFile);
+                NotificationMedia.Delete(item.AvatarFile);
+                return;
+            }
+
+            string key = item.GroupKey;
+            if (item.Icon != null) _icons.Put(key, item.Icon);
+
+            var entry = new HistoryEntry
+            {
+                WinId = item.Id,
+                AppId = item.AppId,
+                AppName = item.AppName,
+                Title = item.Title,
+                Body = item.Body,
+                Time = item.Time,
+                PictureFile = item.PictureFile,
+                AvatarFile = item.AvatarFile,
+                Icon = _icons.Get(key) ?? item.Icon
+            };
+            entry.SetMedia(item.Picture, item.Avatar);
+
+            int idx = 0;
+            while (idx < Items.Count && Items[idx].Time > entry.Time) idx++;
+            Items.Insert(idx, entry);
+            while (Items.Count > Max)
+            {
+                Items[Items.Count - 1].DeleteMedia();
+                Items.RemoveAt(Items.Count - 1);
+            }
+            Touch();
+        }
+
+        public void MarkRead(HistoryEntry entry)
+        {
+            if (entry.Read) return;
+            entry.Read = true;
+            Touch();
+        }
+
+        public void MarkAllRead()
+        {
+            bool any = false;
+            foreach (var e in Items.Where(e => !e.Read))
+            {
+                e.Read = true;
+                any = true;
+            }
+            if (any) Touch();
+        }
+
+        public void Remove(HistoryEntry entry)
+        {
+            if (!Items.Remove(entry)) return;
+            entry.DeleteMedia();
+            Touch();
+        }
+
+        public void Clear()
+        {
+            foreach (var e in Items) e.DeleteMedia();
+            Items.Clear();
+            Touch();
+        }
+
+        public void SaveNow()
+        {
+            _saveTimer.Stop();
+            try
+            {
+                Directory.CreateDirectory(Settings.Folder);
+                string tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(Items.ToList(), Options));
+                File.Move(tmp, FilePath, true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+        }
+
+        /// <summary>Evita repetir a mesma notificação (ex.: lida de novo ao reiniciar o app).</summary>
+        bool IsKnown(NotificationItem item) =>
+            Items.Take(300).Any(e =>
+                e.AppId == item.AppId && e.Title == item.Title && e.Body == item.Body &&
+                Math.Abs((e.Time - item.Time).TotalSeconds) < 2);
+
+        void Touch()
+        {
+            Changed?.Invoke();
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+    }
+
+    /// <summary>Guarda o ícone de cada app em %AppData%\NotchyWin\icones para o histórico mostrar depois de reiniciar.</summary>
+    internal sealed class IconStore
+    {
+        readonly Dictionary<string, ImageSource?> _memory = new Dictionary<string, ImageSource?>();
+
+        static string Folder => Path.Combine(Settings.Folder, "icones");
+
+        static string PathFor(string key)
+        {
+            string hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(key))).Substring(0, 16);
+            return Path.Combine(Folder, hash + ".png");
+        }
+
+        public ImageSource? Get(string key)
+        {
+            if (_memory.TryGetValue(key, out var cached)) return cached;
+            ImageSource? image = null;
+            try
+            {
+                string path = PathFor(key);
+                if (File.Exists(path))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(path);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    image = IconTools.Normalize(bmp); // ícones salvos por versões antigas também ficam padronizados
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+            _memory[key] = image;
+            return image;
+        }
+
+        public void Put(string key, ImageSource image)
+        {
+            if (_memory.TryGetValue(key, out var existing) && existing != null) return;
+            _memory[key] = image;
+            if (image is not BitmapSource bitmap) return;
+            try
+            {
+                // regrava sempre: substitui ícones antigos (sem padronização) pelo atual
+                string path = PathFor(key);
+                Directory.CreateDirectory(Folder);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using var stream = File.Create(path);
+                encoder.Save(stream);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+        }
+    }
+}

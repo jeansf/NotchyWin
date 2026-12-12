@@ -1,0 +1,82 @@
+# Notchy para Windows — guia para quem for mexer no código
+
+App de bandeja (WPF, .NET 8) que lê as notificações do Windows e as mostra numa "ilha" preta no topo da tela, no estilo Dynamic Island. O guia do usuário final está em `README.md` (com prints em `docs/`); este arquivo é para quem (pessoa ou IA) vai alterar o código. Repositório: `git@github.com:jeansf/NotchyWin.git`. Licença MIT (`LICENSE`), autor Jean Fernandes (@jeansf).
+
+O dono do projeto fala português: responda, nomeie textos da interface e escreva comentários em português do Brasil.
+
+## Compilar e rodar
+
+```powershell
+Get-Process NotchyWin -ErrorAction SilentlyContinue | Stop-Process -Force
+dotnet publish "src\NotchyWin.csproj" -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o "dist"
+Start-Process ".\dist\NotchyWin.exe"
+```
+
+- É o mesmo comando do `COMPILAR.bat` (que o usuário usa com dois cliques).
+- **Feche o app antes de compilar**: o `dist\NotchyWin.exe` em execução fica travado e o publish falha. O app também é instância única (mutex `NotchyWin.SingleInstance`), então uma segunda cópia se fecha sozinha.
+- Quando o usuário pede "recompile e inicie", faça as três linhas acima.
+- O aviso `WFAC010` (DPI no `app.manifest`) é conhecido e inofensivo; ignore.
+- Não há testes automatizados. Erros de XAML (estilos, templates, bindings) **só aparecem quando a janela abre**, não na compilação. Depois de mexer em XAML, avise o usuário que vale abrir a tela para conferir, ou prefira construções XAML simples e conhecidas.
+- Logs de erro: `%AppData%\NotchyWin\log.txt` (use `Log.Error(ex)` / `Log.Info(...)`, definidos em `Settings.cs`).
+
+## Armadilhas do projeto
+
+- **WPF + WinForms juntos** (`UseWPF` e `UseWindowsForms` no csproj; WinForms é usado só para o ícone da bandeja). Nomes como `Border`, `Button`, `Panel`, `Application`, `MessageBox`, `Point` existem nos dois. `ImplicitUsings` está desligado: importe os namespaces explicitamente e, nos arquivos que já têm `using System.Windows.Controls.Primitives` etc., prefira nome completo (`System.Windows.Controls.Border`) a adicionar um `using` que gere ambiguidade. Em `TrayIcon.cs` o WinForms entra com alias (`WinForms.`, `Drawing.`).
+- `Nullable` está ligado: mantenha as anotações `?`.
+- Alvo `net8.0-windows10.0.19041.0` (precisa das APIs WinRT de notificação). `RollForward=LatestMajor`.
+- Os valores das opções de texto são em português e comparados como string em vários arquivos: `estilo` = `ilha|notch`, `monitor` = `ativo|principal`, `modoCompacto` = `telaCheia|sempre|nunca`, `supressao` = `naoPerturbe|remover`. Se mudar um valor, procure (Grep) todos os usos.
+
+## Arquitetura (pasta `src/`)
+
+| Arquivo | Papel |
+|---|---|
+| `App.xaml(.cs)` | Ponto de entrada. Instância única, carrega `Settings`, cria `IslandWindow`, `TrayIcon` e `NotificationWatcher`, pede acesso às notificações. Expõe para o menu: `ShowRecent()`, `OpenSettings()`, `SaveSettings(Settings)`, `Quit()`. `App.Settings` (estático) é a configuração atual; `App.Paused` liga/desliga a exibição. |
+| `NotificationWatcher.cs` | Lê o `UserNotificationListener` do Windows **por polling** (app desktop sem pacote não recebe o evento `NotificationChanged`). A cada `IntervaloLeituraMs` compara os IDs; a primeira leitura só marca as existentes. Para cada nova: aplica `ignorarApps`, extrai título/corpo, remove a nativa se `supressao == "remover"`, descarta duplicadas (4 s), pega o ícone (com cache) e dispara `NotificationArrived`. |
+| `IslandWindow.xaml(.cs)` | A ilha. Janela transparente, topmost, sem foco (`Native.MakeNoActivateToolWindow`). Fases `Hidden → Shown → Disappearing`. `Push(item)` agrupa por app (`NotificationGroup`), toca som, anima com `SpringEase`. Mouse em cima pausa o tempo e expande; botão direito dispensa tudo; clique no cartão abre o app (`Native.OpenApp`). `ApplySettings()` reaplica escala/estilo. Guarda histórico das últimas 30 para `ShowRecent()`. `_gen` invalida callbacks de animações antigas. |
+| `Models.cs` | `NotificationItem` (uma notificação; `NotificationItem.Internal(...)` cria avisos do próprio Notchy, com `AppId = "notchy.sistema"`, que não tocam som nem vão para o histórico), `NotificationGroup` (pilha por app, `INotifyPropertyChanged`, propriedades de exibição usadas pelos bindings do XAML), `Palette` (cor do avatar por nome), `SpringEase` (easing de mola). |
+| `Settings.cs` | Classe `Settings` serializada em JSON em `%AppData%\NotchyWin\config.json` (nomes de chave em português via `JsonPropertyName`). `Load(out firstRun)` lê, normaliza e regrava; `Save()` normaliza e grava; `Normalize()` limita faixas e valida as opções. Também contém a classe `Log`. |
+| `Theme.xaml` | Tema escuro compartilhado (mesclado em `App.xaml`, vale para todas as janelas): pincéis `Accent`/`CardBg`/`Line`, conversor `BoolVis`, estilos `SectionTitle`, `RowTitle`, `RowDesc`, `Card`, `Divider`, `Row`, `Switch` (CheckBox como chave), `Segment` (RadioButtons como botões segmentados; o valor fica no `Tag`), `Slider`, `Field`, `Btn`/`PrimaryBtn`, `CloseBtn`, `SmallClose` (x que aparece ao passar o mouse num `ListBoxItem`) e uma `ScrollBar` fina implícita. Janela nova: use esses estilos em vez de criar outros. |
+| `SettingsWindow.xaml(.cs)` | Janela de configurações (sem borda nativa, arrastável pelo cabeçalho). `LoadFrom(Settings)` preenche; `Build()` monta um `Settings` novo; Salvar chama `App.SaveSettings`. |
+| `History.cs` | `HistoryEntry` (notificação salva; `Read` = lida; propriedades de exibição `DayText`, `TimeText`, `Icon`…), `NotificationHistory` (`App.History`: `ObservableCollection` mais novo primeiro, máx. 1000, salva em `%AppData%\NotchyWin\historico.json` com atraso de 1,5 s e no `OnExit`; evento `Changed`; evita duplicadas), `IconStore` (ícone de cada app em `%AppData%\NotchyWin\icones\*.png`). Só mexer na thread da interface. |
+| `HistoryWindow.xaml(.cs)` | Janela de histórico: busca, grupos por dia (`ListCollectionView` agrupado por `DayText`, virtualizado), bolinha azul nas não lidas, clique abre o app, x remove, "Marcar como lidas", "Limpar tudo" (pede segundo clique). Ao fechar, marca tudo como lido. |
+| `Media.cs` | `WpnDatabase`: lê só-leitura o banco de notificações do Windows (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`) via `winsqlite3.dll` do sistema (P/Invoke, sem NuGet), porque a API `UserNotificationListener` só dá texto; a tabela `Notification` tem `Id` (= `UserNotification.Id`), `Payload` (XML do toast). `NotificationMedia`: acha `<image>` no XML (hero/inline = `Picture`; `appLogoOverride` ou template antigo `ToastImage*` = `Avatar`), resolve `file:///`, caminho absoluto, `ms-appdata:///`, `ms-appx:///` (pasta do pacote via `PackageManager`) e baixa `http(s)`; salva cópias reduzidas em `%AppData%\NotchyWin\imagens`. **Coleta (`Collect`) acontece antes de remover da central**, senão o app pode apagar o arquivo. `IconTools.Normalize`: padroniza ícones (corta transparência, 96 px; ícone "cheio" ocupa tudo, os outros ficam com 66%), usado no watcher e no `IconStore`. |
+| `DemoCapture.cs` | Modo escondido `NotchyWin.exe --captura <pasta>`: pasta de dados temporária (`Settings.FolderOverride`), sem watcher, dados de exemplo inventados; salva `ilha.png`, `historico.png`, `configuracoes.png`, `preview.png` e fecha. Use para **regerar os prints de `docs/`** depois de mudar o visual (nunca tire print da tela real: tem notificações pessoais). |
+| `TrayIcon.cs` | Ícone e menu escuro da bandeja (WinForms `NotifyIcon`): Histórico…, mostrar últimas, pausar, iniciar com o Windows (chave `HKCU\...\Run`), Configurações…, notificações do Windows, sair. Um clique = `ShowRecent()` (espera o tempo de duplo clique); dois cliques = `OpenHistory()`. Tooltip mostra quantas não lidas. |
+| `Native.cs` | P/Invoke: posicionar/topmost, janela sem ativação, monitor alvo e DPI, detectar tela cheia, tocar som, abrir app por AUMID, abrir URI. |
+| `app.manifest`, `app.ico` | Manifesto (DPI) e ícone do exe. |
+
+Fluxo: `NotificationWatcher` → evento `NotificationArrived` → `App.History.Add` (sempre, mesmo pausado) → se não for `Imported` e não estiver pausado, `IslandWindow.Push` → agrupa, anima, some após `duracaoSegundos`.
+
+Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é removida da central 8 s depois de detectada (`RemoveFromCenterLater`); na primeira leitura após `Start()`, o que já estava na central é importado para o histórico (`Imported = true`, não aparece na ilha) e removido na hora. Com `supressao = "remover"` a remoção é imediata. Apps em `ignorarApps` nunca são tocados.
+
+## Receitas para mudanças comuns
+
+**Adicionar uma configuração nova**
+1. `Settings.cs`: propriedade com `[JsonPropertyName("nomeEmPortugues")]` e valor padrão; validar em `Normalize()`; uma linha em `HelpText`.
+2. `SettingsWindow.xaml`: nova linha dentro do cartão da seção certa, copiando o padrão das existentes (`Grid Style="{StaticResource Row}"` + `Border Style="{StaticResource Divider}"` entre linhas). Use `Switch`, `Segment` (com `Tag` = valor salvo), `Slider` ou `Field`.
+3. `SettingsWindow.xaml.cs`: ler em `LoadFrom` e escrever em `Build()` (o `Build` cria um `Settings` do zero: campo esquecido ali volta ao padrão ao salvar).
+4. Usar o valor via `App.Settings.X` onde for preciso. Se afetar o visual da ilha, trate em `IslandWindow.ApplySettings()`; se afetar a leitura, em `NotificationWatcher.Start()` (ambos são chamados ao salvar).
+5. Atualizar a tabela de configurações do `README.md`.
+
+**Adicionar item no menu da bandeja**: `TrayIcon.cs`, no construtor, `menu.Items.Add("Texto", null, (_, _) => _app.Metodo());` e crie o método público em `App`.
+
+**Mudar o visual da ilha**: `IslandWindow.xaml` (templates dos cartões, `GroupTemplate`) e constantes de tamanho no topo de `IslandWindow.xaml.cs` (`SeedW/H`, `BannerW/H`, `ExpandedW`, `WindowW/H`, `SpringMs`). Paleta da casa: fundo `#1C1C1E`/`#242427`, linhas `#333338`, texto secundário `#8E8E93`, destaque `#0A84FF`, fonte `Segoe UI Variable Text`.
+
+**Mostrar um aviso do próprio app**: `_island.Push(NotificationItem.Internal("Título", "Texto"))`.
+
+## Limitações conhecidas (não são bugs a corrigir)
+
+- Botões e resposta rápida das notificações não são suportados; clicar abre o app, não a conversa. Imagens vêm do `wpndatabase.db` (formato interno do Windows, pode mudar em atualizações; falhas são só logadas e a notificação aparece sem imagem).
+- Jogos em tela cheia **exclusiva** não deixam janela nenhuma por cima (só borderless funciona).
+- Banners nativos só somem com o Não incomodar do Windows ou com `supressao = "remover"` (que ainda pode piscar).
+
+## Histórico de mudanças relevantes
+
+- 2026-12-11: corrigido erro de compilação (`Border` ambíguo/ausente em `IslandWindow.xaml.cs`, resolvido com nome completo).
+- 2026-12-11: removidas as opções "Testar 1 notificação" / "Testar várias" e as notificações de exemplo (`ShowTest`, `Samples`).
+- 2026-12-11: criada a `SettingsWindow`; o menu "Editar configurações…" (abria o JSON no Bloco de Notas) e "Recarregar configurações" foram substituídos por "Configurações…".
+
+- 2026-12-11: estilos movidos para `Theme.xaml`; criado o histórico persistente (`History.cs`, `HistoryWindow`), duplo clique na bandeja abre o histórico, opção `limparCentral` remove da central do Windows o que já foi guardado.
+- 2026-12-11: imagens das notificações (foto anexada e avatar) na ilha e no histórico; ícones padronizados (`IconTools`); topo do histórico com botões de ícone, filtro Todas/Não lidas e barra de confirmação; `--historico` e `--captura`; `LEIA-ME.md` virou `README.md` com prints; licença MIT.
+
+Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

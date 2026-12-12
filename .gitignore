@@ -1,0 +1,13 @@
+# saída de compilação
+bin/
+obj/
+dist/
+
+# editores
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Claude Code (configurações locais)
+.claude/settings.local.json

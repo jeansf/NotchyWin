@@ -1,0 +1,249 @@
+<Window x:Class="NotchyWin.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Notchy"
+        Width="480" Height="640"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        Topmost="True" Focusable="False"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+
+        <!-- Botão "x" que aparece ao passar o mouse no cartão -->
+        <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="9" Background="#30FFFFFF">
+                            <Path Data="M0,0 L6,6 M6,0 L0,6" Stroke="#DDFFFFFF" StrokeThickness="1.4"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#55FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Um app = um cartão (com pilha quando há várias notificações dele) -->
+        <DataTemplate x:Key="GroupTemplate">
+            <StackPanel Margin="0,0,0,4">
+                <Border x:Name="Card" CornerRadius="20" Padding="10" Cursor="Hand"
+                        Tag="{Binding}" MouseLeftButtonUp="Card_MouseLeftButtonUp">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMulti}" Value="True">
+                                    <Setter Property="Background" Value="#FF1C1C1E" />
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#FF26262A" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Ícone do app (ou inicial colorida) -->
+                        <Grid Width="44" Height="44" VerticalAlignment="Top" Margin="0,0,10,0">
+                            <!-- azulejo do app (ícone padronizado preenchendo o quadrado arredondado) -->
+                            <Grid Width="40" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                  Visibility="{Binding ShowAppTile, Converter={StaticResource BoolVis}}">
+                                <Border CornerRadius="11" Background="{Binding AvatarBrush}">
+                                    <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="18" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Border CornerRadius="11" Background="#FF2C2C2E"
+                                        Visibility="{Binding HasIcon, Converter={StaticResource BoolVis}}">
+                                    <Border CornerRadius="11">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding Icon}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </Border.Background>
+                                    </Border>
+                                </Border>
+                            </Grid>
+                            <!-- foto do contato (avatar da notificação) com o app no cantinho -->
+                            <Grid Visibility="{Binding Latest.HasAvatar, Converter={StaticResource BoolVis}}">
+                                <Ellipse Width="40" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <Ellipse.Fill>
+                                        <ImageBrush ImageSource="{Binding Latest.Avatar}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Border Width="20" Height="20" CornerRadius="6" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                        BorderBrush="Black" BorderThickness="2" Background="#FF2C2C2E">
+                                    <Grid>
+                                        <Border CornerRadius="4" Background="{Binding AvatarBrush}" />
+                                        <Border CornerRadius="4" Visibility="{Binding HasIcon, Converter={StaticResource BoolVis}}">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Icon}" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <StackPanel Grid.Column="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding AppName}" Foreground="#FF9A9AA0" FontSize="12"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding TimeText}" Foreground="#FF77777D" FontSize="11.5"
+                                           Margin="8,0,0,0" VerticalAlignment="Center" />
+                                <Border Grid.Column="2" Margin="6,0,0,0" CornerRadius="8" Padding="5,0" Height="16" MinWidth="16"
+                                        Background="#FF0A84FF" VerticalAlignment="Center"
+                                        Visibility="{Binding ShowCount, Converter={StaticResource BoolVis}}">
+                                    <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="10.5" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Button Grid.Column="3" Margin="6,0,0,0" Style="{StaticResource CloseButton}"
+                                        Tag="{Binding}" Click="Dismiss_Click" ToolTip="Dispensar" />
+                            </Grid>
+
+                            <TextBlock Text="{Binding Latest.Title}" Foreground="White" FontSize="14.5" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+
+                            <TextBlock Text="{Binding Latest.Body}" Foreground="#FFD2D2D7" FontSize="13.5"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                       LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                       MaxHeight="{Binding BodyMaxHeight}" Margin="0,1,0,0"
+                                       Visibility="{Binding Latest.HasBody, Converter={StaticResource BoolVis}}" />
+
+                            <!-- Imagem anexada à notificação (foto, print...) -->
+                            <Border Height="150" CornerRadius="10" Margin="0,8,0,0" BorderBrush="#22FFFFFF" BorderThickness="1"
+                                    Visibility="{Binding Latest.HasPicture, Converter={StaticResource BoolVis}}">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Latest.Picture}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Border.Background>
+                            </Border>
+
+                            <!-- Anteriores (aparecem ao passar o mouse) -->
+                            <ItemsControl ItemsSource="{Binding Older}" Focusable="False"
+                                          Visibility="{Binding ShowOlder, Converter={StaticResource BoolVis}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,8,0,0">
+                                            <Rectangle Height="1" Fill="#1FFFFFFF" Margin="0,0,0,7" />
+                                            <TextBlock Text="{Binding Title}" Foreground="#FFEDEDF0" FontSize="13" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Body}" Foreground="#FFB0B0B6" FontSize="12.5"
+                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                       LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="34"
+                                                       Visibility="{Binding HasBody, Converter={StaticResource BoolVis}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{Binding MoreText}" Foreground="#FF8E8E93" FontSize="11.5" Margin="0,4,0,0"
+                                       Visibility="{Binding ShowMore, Converter={StaticResource BoolVis}}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- "Pilha" estilo iOS embaixo do cartão -->
+                <Border Height="6" Margin="18,0,18,0" CornerRadius="0,0,10,10" Background="#FF2A2A2D"
+                        Visibility="{Binding ShowStack1, Converter={StaticResource BoolVis}}" />
+                <Border Height="5" Margin="34,0,34,0" CornerRadius="0,0,8,8" Background="#FF1E1E21"
+                        Visibility="{Binding ShowStack2, Converter={StaticResource BoolVis}}" />
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
+        </Grid.LayoutTransform>
+
+        <!-- A ilha -->
+        <Border x:Name="Shell"
+                VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,10,0,0"
+                Width="120" Height="34" CornerRadius="17"
+                Background="#FF000000" BorderBrush="#1CFFFFFF" BorderThickness="1"
+                Opacity="0" RenderTransformOrigin="0.5,0"
+                MouseEnter="Shell_MouseEnter" MouseLeave="Shell_MouseLeave"
+                MouseRightButtonUp="Shell_MouseRightButtonUp">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="ShellScale" ScaleX="0.6" ScaleY="0.6" />
+            </Border.RenderTransform>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Color="Black" Opacity="0.5"
+                                  RenderingBias="Performance" />
+            </Border.Effect>
+
+            <Grid x:Name="ContentHost">
+                <!-- Pílula compacta (tela cheia) -->
+                <Grid x:Name="CompactPanel" Width="378" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Opacity="0" Cursor="Hand" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="26" Height="26" Margin="10,0,10,0" VerticalAlignment="Center">
+                        <Border x:Name="CompactAvatar" CornerRadius="13">
+                            <TextBlock x:Name="CompactInitial" Foreground="White" FontSize="12.5" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="CompactIconHost" CornerRadius="8" Background="#FF2C2C2E">
+                            <Border x:Name="CompactIconFill" CornerRadius="8" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <Run x:Name="CompactTitle" Foreground="White" FontWeight="SemiBold" FontSize="13.5" />
+                        <Run x:Name="CompactBody" Foreground="#FFA8A8AE" FontSize="13" />
+                    </TextBlock>
+                    <Border Grid.Column="2" x:Name="CompactBadge" Margin="8,0,12,0" CornerRadius="9" Height="18" MinWidth="18"
+                            Padding="6,0" Background="#FF0A84FF" VerticalAlignment="Center">
+                        <TextBlock x:Name="CompactCount" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+
+                <!-- Visão expandida -->
+                <StackPanel x:Name="ExpandedPanel" Width="410" HorizontalAlignment="Center" VerticalAlignment="Top"
+                            Margin="0,10,0,14" Opacity="0">
+                    <ItemsControl x:Name="GroupsList" ItemTemplate="{StaticResource GroupTemplate}" Focusable="False" />
+                    <TextBlock x:Name="OverflowText" Foreground="#FF8E8E93" FontSize="11.5" HorizontalAlignment="Center"
+                               Margin="0,2,0,0" Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- Tempo restante -->
+                <Rectangle x:Name="ProgressBar" Height="2" VerticalAlignment="Bottom" Margin="24,0,24,5"
+                           RadiusX="1" RadiusY="1" Fill="#38FFFFFF" RenderTransformOrigin="0,0.5" IsHitTestVisible="False">
+                    <Rectangle.RenderTransform>
+                        <ScaleTransform x:Name="ProgressScale" ScaleX="1" />
+                    </Rectangle.RenderTransform>
+                </Rectangle>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

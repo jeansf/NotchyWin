@@ -1,0 +1,171 @@
+using System;
+using System.Threading;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace NotchyWin
+{
+    public partial class App : Application
+    {
+        public static Settings Settings { get; private set; } = new Settings();
+        public static bool Paused { get; set; }
+
+        Mutex? _mutex;
+        bool _ownsMutex;
+        IslandWindow? _island;
+        NotificationWatcher? _watcher;
+        TrayIcon? _tray;
+        DispatcherTimer? _accessRetry;
+        SettingsWindow? _settingsWindow;
+        HistoryWindow? _historyWindow;
+
+        internal NotificationHistory History { get; } = new NotificationHistory();
+
+        protected override async void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            // --captura <pasta>: gera os prints da documentação com dados de exemplo (veja DemoCapture.cs)
+            int cap = Array.FindIndex(e.Args, a => a.Equals("--captura", StringComparison.OrdinalIgnoreCase));
+            if (cap >= 0 && cap + 1 < e.Args.Length)
+            {
+                Settings.FolderOverride = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NotchyWin-captura-" + Guid.NewGuid().ToString("N"));
+                Settings = Settings.Load(out _);
+                _island = new IslandWindow();
+                new WindowInteropHelper(_island).EnsureHandle();
+                DemoCapture.Run(this, _island, History, e.Args[cap + 1]);
+                return;
+            }
+
+            _mutex = new Mutex(true, "NotchyWin.SingleInstance", out _ownsMutex);
+            if (!_ownsMutex)
+            {
+                Shutdown(); // já está rodando
+                return;
+            }
+
+            DispatcherUnhandledException += (_, args) =>
+            {
+                Log.Error(args.Exception);
+                args.Handled = true;
+            };
+
+            Settings = Settings.Load(out bool firstRun);
+            History.Load();
+
+            _island = new IslandWindow();
+            new WindowInteropHelper(_island).EnsureHandle();
+            _tray = new TrayIcon(this);
+            if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase))) OpenHistory();
+
+            if (!NotificationWatcher.IsSupported)
+            {
+                _island.Push(NotificationItem.Internal("Windows não suportado",
+                    "Este Windows não tem a API de leitura de notificações (precisa do Windows 10 1809+ ou 11)."));
+                return;
+            }
+
+            _watcher = new NotificationWatcher();
+            _watcher.NotificationArrived += item =>
+            {
+                History.Add(item); // guarda sempre, mesmo pausado
+                if (!item.Imported && !Paused) _island.Push(item);
+            };
+
+            if (firstRun)
+            {
+                _island.Push(NotificationItem.Internal("Notchy está ativo",
+                    "Ligue o \"Não incomodar\" do Windows para esconder os banners nativos. As notificações vão aparecer aqui."));
+            }
+
+            bool allowed = false;
+            try { allowed = await _watcher.RequestAccessAsync(); }
+            catch (Exception ex) { Log.Error(ex); }
+
+            if (allowed)
+            {
+                _watcher.Start();
+            }
+            else
+            {
+                _island.Push(NotificationItem.Internal("Permita o acesso às notificações",
+                    "Na tela que abriu, ative \"Acesso às notificações\" e permita que apps leiam suas notificações."));
+                Native.OpenUri("ms-settings:privacy-notifications");
+
+                _accessRetry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                _accessRetry.Tick += (_, _) =>
+                {
+                    if (_watcher == null || !_watcher.HasAccess()) return;
+                    _accessRetry.Stop();
+                    _watcher.Start();
+                    _island.Push(NotificationItem.Internal("Tudo pronto", "Acesso liberado. Suas notificações vão aparecer aqui."));
+                };
+                _accessRetry.Start();
+            }
+        }
+
+        public void ShowRecent() => _island?.ShowRecent();
+
+        public void OpenSettings()
+        {
+            if (_settingsWindow != null)
+            {
+                if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+                _settingsWindow.Activate();
+                return;
+            }
+            _settingsWindow = new SettingsWindow(this);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+        }
+
+        public void OpenHistory()
+        {
+            if (_historyWindow != null)
+            {
+                if (_historyWindow.WindowState == WindowState.Minimized) _historyWindow.WindowState = WindowState.Normal;
+                _historyWindow.Activate();
+                return;
+            }
+            _historyWindow = new HistoryWindow(this, History);
+            _historyWindow.Closed += (_, _) => _historyWindow = null;
+            _historyWindow.Show();
+            _historyWindow.Activate();
+        }
+
+        public void SaveSettings(Settings settings)
+        {
+            settings.Save();
+            Settings = settings;
+            _island?.ApplySettings();
+            if (_watcher != null && _watcher.HasAccess())
+            {
+                _watcher.Stop();
+                _watcher.Start();
+            }
+            _island?.Push(NotificationItem.Internal("Configurações salvas", "As mudanças já valem para as próximas notificações."));
+        }
+
+        public void Quit()
+        {
+            _watcher?.Stop();
+            _tray?.Dispose();
+            _tray = null;
+            Shutdown();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            if (_ownsMutex) History.SaveNow();
+            _tray?.Dispose();
+            if (_ownsMutex)
+            {
+                try { _mutex?.ReleaseMutex(); } catch { /* ignore */ }
+            }
+            _mutex?.Dispose();
+            base.OnExit(e);
+        }
+    }
+}
