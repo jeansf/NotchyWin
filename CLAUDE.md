@@ -23,8 +23,8 @@ Start-Process ".\dist\NotchyWin.exe"
 
 - `installer/`: projeto WiX Toolset 5 (`NotchyWin.Installer.wixproj` + `Package.wxs`). MSI **por usuário** (`Scope="perUser"`, `%LocalAppData%\Programs\NotchyWin`, sem administrador), atalho no menu Iniciar, valor `HKCU\...\Run\NotchyWin` (iniciar com o Windows), `util:CloseApplication` fecha o app antes de trocar o exe, abre o app no fim. No perfil do usuário o Windows Installer exige KeyPath em HKCU: por isso cada componente tem um `RegistryValue` como KeyPath (o do exe tem GUID fixo). **Nunca mude o `UpgradeCode`**; não reutilize GUIDs fixos em outro componente.
 - `installer/build.ps1 -Version X.Y.Z`: publica o app **self-contained** de arquivo único em `publish/` e gera `out/NotchyWin-X.Y.Z-x64.msi`. É o mesmo script usado no CI; mantenha a lógica de build nele, não no YAML.
-- `.github/workflows/build.yml`: `windows-latest`, .NET 8; push/PR na `main` → MSI como artefato (versão `1.0.<run>`); tag `vX.Y.Z` → também cria Release com o MSI (`gh release create`). Versão do MSI: X.Y.Z com cada parte ≤ 65535.
-- `COMPILAR.bat`/`dist/` continuam para testar rápido na máquina (framework-dependent). Para lançar versão: commit na `main`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
+- `.github/workflows/build.yml`: `windows-latest`, .NET 8. **Todo push na `main` publica uma Release** `v<maior>.<menor>.<run>` (maior.menor do `<Version>` do csproj; o run number do Actions completa) com o MSI anexado; tag `vX.Y.Z` publica Release com essa versão exata; PR só compila (artefato). Para subir de versão "de verdade" (ex.: 1.2), mude o `<Version>` no csproj. Versão do MSI: cada parte ≤ 65535.
+- `COMPILAR.bat`/`dist/` continuam para testar rápido na máquina (framework-dependent).
 - Git nesta máquina: MinGit portátil em `C:\Users\jeanf\Tools\MinGit\cmd\git.exe` (fora do PATH); push via SSH com a chave `id_ed25519`.
 
 ## Armadilhas do projeto
@@ -89,5 +89,6 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 - 2026-12-11: estilos movidos para `Theme.xaml`; criado o histórico persistente (`History.cs`, `HistoryWindow`), duplo clique na bandeja abre o histórico, opção `limparCentral` remove da central do Windows o que já foi guardado.
 - 2026-12-11: imagens das notificações (foto anexada e avatar) na ilha e no histórico; ícones padronizados (`IconTools`); topo do histórico com botões de ícone, filtro Todas/Não lidas e barra de confirmação; `--historico` e `--captura`; `LEIA-ME.md` virou `README.md` com prints; licença MIT.
 - 2026-12-11: overlay em jogos reforçado (gancho de foco, topmost 400 ms, fila durante tela cheia exclusiva); instalador MSI (WiX 5, por usuário, self-contained) e build no GitHub Actions com Release por tag.
+- 2026-12-11: Actions passa a publicar Release em todo push na `main` (versão 1.1.<run>).
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

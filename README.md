@@ -89,12 +89,14 @@ Se algo der errado, veja `%AppData%\NotchyWin\log.txt`. Os dados ficam em `%AppD
 
 ## Compilar
 
-O build oficial roda no **GitHub Actions** ([.github/workflows/build.yml](.github/workflows/build.yml)): todo push na `main` compila e gera o MSI (fica em *Actions > execução > Artifacts*). Para publicar uma versão com download em *Releases*, crie uma tag:
+O build oficial roda no **GitHub Actions** ([.github/workflows/build.yml](.github/workflows/build.yml)): todo push na `main` compila, gera o MSI e **publica uma Release** com a versão `<maior>.<menor>.<número da execução>` (o `maior.menor` vem do `<Version>` em `src/NotchyWin.csproj`). Para publicar uma versão com número escolhido, crie uma tag:
 
 ```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```
+
+Pull requests só compilam (o MSI fica em *Actions > execução > Artifacts*), sem Release.
 
 Na sua máquina (precisa do [.NET SDK 8+](https://dotnet.microsoft.com/download)):
 

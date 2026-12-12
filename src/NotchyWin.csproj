@@ -15,7 +15,8 @@
     <AssemblyName>NotchyWin</AssemblyName>
     <RootNamespace>NotchyWin</RootNamespace>
     <Product>Notchy para Windows</Product>
-    <Version>1.0.0</Version>
+    <!-- maior.menor das Releases automáticas (o CI completa com o número da execução) -->
+    <Version>1.1.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
