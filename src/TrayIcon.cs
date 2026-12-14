@@ -35,7 +35,7 @@ namespace NotchyWin
             var history = new WinForms.ToolStripMenuItem("Histórico…", null, (_, _) => _app.OpenHistory());
             history.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
             menu.Items.Add(history);
-            menu.Items.Add("Mostrar últimas notificações", null, (_, _) => _app.ShowRecent());
+            menu.Items.Add("Mostrar não lidas", null, (_, _) => _app.ShowRecent());
             menu.Items.Add(new WinForms.ToolStripSeparator());
 
             _pause = new WinForms.ToolStripMenuItem("Pausar notificações");

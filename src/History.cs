@@ -229,7 +229,7 @@ namespace NotchyWin
             foreach (var item in items)
             {
                 if (item.AppId == NotificationItem.InternalAppId) continue;
-                var entry = Items.Take(300).FirstOrDefault(e =>
+                var entry = Items.FirstOrDefault(e =>
                     !e.Read && e.AppId == item.AppId &&
                     (item.Id != 0 && e.WinId == item.Id || e.Title == item.Title && e.Body == item.Body) &&
                     Math.Abs((e.Time - item.Time).TotalSeconds) < 2);

@@ -27,7 +27,6 @@ namespace NotchyWin
         const int SpringMs = 560;
 
         readonly ObservableCollection<NotificationGroup> _groups = new ObservableCollection<NotificationGroup>();
-        readonly List<NotificationItem> _history = new List<NotificationItem>();
         readonly DispatcherTimer _tick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
         // reafirma "por cima de tudo" enquanto visível (jogos às vezes se colocam por cima ao ganhar foco)
         readonly DispatcherTimer _topmost = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -135,11 +134,6 @@ namespace NotchyWin
                 return;
             }
 
-            if (record && item.AppId != NotificationItem.InternalAppId)
-            {
-                _history.Add(item);
-                if (_history.Count > 30) _history.RemoveAt(0);
-            }
 
             AddToGroups(item);
 
@@ -165,16 +159,19 @@ namespace NotchyWin
             }
         }
 
-        /// <summary>Reabre as últimas notificações (clique no ícone da bandeja).</summary>
-        public void ShowRecent()
+        /// <summary>
+        /// Clique no ícone da bandeja: mostra as notificações ainda não lidas (o App manda as mais
+        /// recentes do histórico, da mais antiga para a mais nova). x/clique/botão direito marcam como lidas.
+        /// </summary>
+        public void ShowRecent(IReadOnlyList<NotificationItem> unread)
         {
-            if (_history.Count == 0)
+            if (unread.Count == 0)
             {
-                Push(NotificationItem.Internal("Nada por aqui", "Nenhuma notificação recente."), false, false);
+                Push(NotificationItem.Internal("Tudo lido", "Nenhuma notificação não lida. O histórico completo fica no duplo clique do ícone."), false, false);
                 return;
             }
             if (_phase != Phase.Hidden) return;
-            foreach (var item in _history.Skip(Math.Max(0, _history.Count - 8)))
+            foreach (var item in unread)
                 AddToGroups(item);
             _total = _remaining = App.Settings.DuracaoSegundos + 3;
             _compact = false;

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
@@ -109,7 +110,31 @@ namespace NotchyWin
             }
         }
 
-        public void ShowRecent() => _island?.ShowRecent();
+        /// <summary>Clique no ícone: mostra na ilha as 8 notificações não lidas mais recentes do histórico.</summary>
+        public void ShowRecent()
+        {
+            if (_island == null) return;
+            var unread = History.Items
+                .Where(e => !e.Read)
+                .Take(8)            // o histórico é do mais novo para o mais antigo
+                .Reverse()          // a ilha empilha na ordem de chegada
+                .Select(e => new NotificationItem
+                {
+                    Id = e.WinId,
+                    AppId = e.AppId,
+                    AppName = e.AppName,
+                    Title = e.Title,
+                    Body = e.Body,
+                    Time = e.Time,
+                    Icon = e.Icon,
+                    Picture = e.HasPicture ? e.Picture : null,
+                    PictureFile = e.PictureFile,
+                    Avatar = e.HasAvatar ? e.Avatar : null,
+                    AvatarFile = e.AvatarFile
+                })
+                .ToList();
+            _island.ShowRecent(unread);
+        }
 
         /// <summary>Aviso do próprio Notchy na ilha (não toca som, não vai para o histórico).</summary>
         public void Notify(string title, string body) => _island?.Push(NotificationItem.Internal(title, body));

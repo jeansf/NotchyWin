@@ -46,7 +46,7 @@ Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a ú
 | Clicar num cartão | Abre o app que enviou e dispensa o cartão |
 | Botão **x** no cartão | Dispensa só aquele app |
 | Botão direito na ilha | Dispensa tudo |
-| Clique esquerdo no ícone da bandeja | Reabre as últimas notificações na ilha |
+| Clique esquerdo no ícone da bandeja | Mostra na ilha as notificações ainda não lidas (as 8 mais recentes) |
 | **Dois cliques** no ícone da bandeja | Abre o **Histórico** com tudo o que chegou |
 
 ### Em jogos
