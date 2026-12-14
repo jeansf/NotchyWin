@@ -19,6 +19,7 @@ namespace NotchyWin
         DispatcherTimer? _accessRetry;
         SettingsWindow? _settingsWindow;
         HistoryWindow? _historyWindow;
+        Updater? _updater;
 
         internal NotificationHistory History { get; } = new NotificationHistory();
 
@@ -58,6 +59,8 @@ namespace NotchyWin
             new WindowInteropHelper(_island).EnsureHandle();
             _island.ItemsRead += items => History.MarkRead(items);
             _tray = new TrayIcon(this);
+            _updater = new Updater(this);
+            _updater.Start();
             if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase))) OpenHistory();
 
             if (!NotificationWatcher.IsSupported)
@@ -107,6 +110,11 @@ namespace NotchyWin
         }
 
         public void ShowRecent() => _island?.ShowRecent();
+
+        /// <summary>Aviso do próprio Notchy na ilha (não toca som, não vai para o histórico).</summary>
+        public void Notify(string title, string body) => _island?.Push(NotificationItem.Internal(title, body));
+
+        public void CheckForUpdates() => _ = _updater?.CheckAsync(manual: true);
 
         public void OpenSettings()
         {

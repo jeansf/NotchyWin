@@ -209,6 +209,20 @@
 
                     <TextBlock Text="Abrir configurações de notificação do Windows" Foreground="{StaticResource Accent}" FontSize="12.5"
                                Cursor="Hand" Margin="6,16,0,4" HorizontalAlignment="Left" MouseLeftButtonUp="OpenWindowsNotifications_Click" />
+
+                    <TextBlock Text="Atualizações" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Atualizar automaticamente" Style="{StaticResource RowTitle}" />
+                                    <TextBlock x:Name="VersaoTexto" Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="AtualizarAuto" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 

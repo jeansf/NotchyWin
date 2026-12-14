@@ -21,7 +21,7 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 
 ## Instalar
 
-1. **Baixe o instalador** `NotchyWin-<versão>-x64.msi` em [Releases](https://github.com/jeansf/NotchyWin/releases) e dê dois cliques. Ele instala só para o seu usuário (não pede administrador), já traz tudo o que precisa (não precisa instalar o .NET), cria o atalho no menu Iniciar, deixa o Notchy iniciando com o Windows e abre o programa. Para atualizar, é só instalar a versão nova por cima; para remover, use *Configurações > Aplicativos*.
+1. **Baixe o instalador** `NotchyWin-<versão>-x64.msi` em [Releases](https://github.com/jeansf/NotchyWin/releases) e dê dois cliques. Ele instala só para o seu usuário (não pede administrador), já traz tudo o que precisa (não precisa instalar o .NET), cria o atalho no menu Iniciar, deixa o Notchy iniciando com o Windows e abre o programa. Depois disso o Notchy **se atualiza sozinho** (veja abaixo); para remover, use *Configurações > Aplicativos*.
    - Como o instalador não tem assinatura digital paga, o Windows SmartScreen pode avisar "O Windows protegeu o computador". Clique em *Mais informações > Executar assim mesmo*.
    - Prefere compilar? Veja [Compilar](#compilar) abaixo.
 2. **Permita o acesso às notificações.** Na primeira vez, o Windows abre *Privacidade e segurança > Notificações*. Ative o acesso às notificações e permita que os apps leiam as suas notificações. O Notchy percebe sozinho quando você liberar.
@@ -29,6 +29,14 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
    Em *Definir notificações prioritárias*, tire os apps da lista para nenhum deles furar o bloqueio.
    Assim o Windows deixa de mostrar o banner feio e manda tudo direto para a central em silêncio. O Notchy lê de lá e mostra a ilha (com som próprio, se você quiser).
 4. Pronto. Para não iniciar com o Windows, desmarque **Iniciar com o Windows** no menu do ícone da bandeja.
+
+### Atualização automática
+
+Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a última [Release](https://github.com/jeansf/NotchyWin/releases) no GitHub. Se houver versão nova, ele avisa na ilha, baixa o MSI, confere o tamanho e o SHA-256 informados pelo GitHub e instala em silêncio. O Notchy fecha e reabre já atualizado, sem pedir nada.
+
+- Para checar na hora: menu da bandeja > **Procurar atualizações**. A versão instalada aparece no topo do menu.
+- Para desligar: *Configurações… > Atualizações > Atualizar automaticamente*.
+- Só a cópia instalada pelo MSI se atualiza. Quem roda o Notchy compilado na própria máquina (`dist\`) só recebe o aviso de que há versão nova.
 
 ## Como usar
 
@@ -68,6 +76,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 | `modoCompacto` | `telaCheia` | `telaCheia`, `sempre` ou `nunca` |
 | `supressao` | `naoPerturbe` | `naoPerturbe` ou `remover` (veja abaixo) |
 | `limparCentral` | true | apaga da central do Windows o que já foi para o histórico |
+| `atualizarAutomaticamente` | true | procura versão nova no GitHub ao abrir e a cada 6 h e instala sozinho |
 | `som` / `somEmTelaCheia` | true / false | toca o som de notificação do Windows |
 | `arquivoSom` | vazio | caminho de um `.wav` seu |
 | `abrirAppAoClicar` | true | |

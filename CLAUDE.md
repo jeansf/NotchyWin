@@ -53,6 +53,7 @@ Start-Process ".\dist\NotchyWin.exe"
 | `Native.cs` | P/Invoke: posicionar/topmost, janela sem ativação, monitor alvo e DPI, detectar tela cheia (`IsForegroundFullscreen` = janela cobre o monitor; `IsExclusiveFullscreen` = `SHQueryUserNotificationState` D3D exclusivo), gancho `EVENT_SYSTEM_FOREGROUND` (`HookForegroundChanges`), tocar som, abrir app por AUMID, abrir URI. |
 
 **Overlay em jogos** (`IslandWindow`): janela topmost + `WS_EX_NOACTIVATE`/`TOOLWINDOW` (não rouba foco); reafirma topmost a cada 400 ms enquanto visível e na hora em que outra janela ganha o foco (gancho). Em tela cheia **exclusiva** nada aparece por cima: `Push` guarda em `_pending` e mostra quando sai (gancho de foco + checagem a cada 2 s). **Não** fazer injeção de DLL/hook de DirectX estilo Discord (risco de ban por anti-cheat). Ficar acima de outras janelas topmost exigiria `uiAccess="true"` no manifesto, o que só funciona com exe assinado por certificado confiável e instalado em `Program Files` (MSI por máquina).
+| `Updater.cs` | Atualização automática só com o GitHub: 20 s após abrir e a cada 6 h lê `releases/latest` de `jeansf/NotchyWin`, compara a tag com a versão do exe (`-p:Version` do build), baixa o `.msi` anexado para `%TEMP%\NotchyWin-update`, confere tamanho e `digest` SHA-256 do GitHub, roda `msiexec /i … /qn` e chama `App.Quit()` (o MSI reabre o app). Só atualiza a cópia instalada (`IsInstalledCopy` compara a pasta do exe com `HKCU\Software\NotchyWin\InstallPath`, gravado pelo MSI). Opção `atualizarAutomaticamente`; menu "Procurar atualizações" = `App.CheckForUpdates()`. Não renomeie o repositório nem o padrão `NotchyWin-*.msi` das Releases sem ajustar aqui: versões já instaladas dependem disso. |
 | `app.manifest`, `app.ico` | Manifesto (DPI) e ícone do exe. |
 
 Fluxo: `NotificationWatcher` → evento `NotificationArrived` → `App.History.Add` (sempre, mesmo pausado) → se não for `Imported` e não estiver pausado, `IslandWindow.Push` → agrupa, anima, some após `duracaoSegundos`.
@@ -91,5 +92,6 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 - 2026-12-11: overlay em jogos reforçado (gancho de foco, topmost 400 ms, fila durante tela cheia exclusiva); instalador MSI (WiX 5, por usuário, self-contained) e build no GitHub Actions com Release por tag.
 - 2026-12-11: Actions passa a publicar Release em todo push na `main` (versão 1.1.<run>).
 - 2026-12-14: x, clique no cartão e botão direito na ilha marcam aquelas notificações como lidas no histórico (`IslandWindow.ItemsRead` → `NotificationHistory.MarkRead(items)`); sumir pelo tempo não marca.
+- 2026-12-14: atualização automática pelas Releases do GitHub (`Updater.cs`, opção `atualizarAutomaticamente`, menu "Procurar atualizações", versão no topo do menu).
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

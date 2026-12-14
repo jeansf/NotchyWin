@@ -30,7 +30,7 @@ namespace NotchyWin
                 Font = new Drawing.Font("Segoe UI", 9.5f)
             };
 
-            menu.Items.Add(new WinForms.ToolStripMenuItem("Notchy para Windows") { Enabled = false });
+            menu.Items.Add(new WinForms.ToolStripMenuItem("Notchy para Windows  v" + Updater.CurrentText) { Enabled = false });
             menu.Items.Add(new WinForms.ToolStripSeparator());
             var history = new WinForms.ToolStripMenuItem("Histórico…", null, (_, _) => _app.OpenHistory());
             history.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
@@ -57,6 +57,7 @@ namespace NotchyWin
 
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Configurações…", null, (_, _) => _app.OpenSettings());
+            menu.Items.Add("Procurar atualizações", null, (_, _) => _app.CheckForUpdates());
             menu.Items.Add("Abrir notificações do Windows (Não incomodar)…", null, (_, _) => Native.OpenUri("ms-settings:notifications"));
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Sair", null, (_, _) => _app.Quit());

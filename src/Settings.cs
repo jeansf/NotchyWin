@@ -24,6 +24,7 @@ namespace NotchyWin
             "ignorarApps: apps que o Notchy deixa por conta do Windows. Ex.: [\"Teams\", \"Steam\"].",
             "maxAppsVisiveis: quantos apps diferentes aparecem empilhados ao mesmo tempo (1 a 6).",
             "escala: tamanho da ilha (0.8 a 1.6).",
+            "atualizarAutomaticamente: ao abrir (e a cada 6 h) procura versão nova no GitHub e instala sozinho (só no Notchy instalado pelo MSI).",
             "Prefira editar pela janela: clique com o botão direito no ícone da bandeja > Configurações…"
         };
 
@@ -41,6 +42,7 @@ namespace NotchyWin
         [JsonPropertyName("ignorarApps")] public List<string> IgnorarApps { get; set; } = new List<string>();
         [JsonPropertyName("maxAppsVisiveis")] public int MaxAppsVisiveis { get; set; } = 4;
         [JsonPropertyName("escala")] public double Escala { get; set; } = 1.0;
+        [JsonPropertyName("atualizarAutomaticamente")] public bool AtualizarAutomaticamente { get; set; } = true;
         [JsonPropertyName("intervaloLeituraMs")] public int IntervaloLeituraMs { get; set; } = 300;
 
         /// <summary>Usado pelo modo --captura para não tocar nos dados reais do usuário.</summary>

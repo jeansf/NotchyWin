@@ -15,6 +15,8 @@ namespace NotchyWin
         {
             InitializeComponent();
             _app = app;
+            VersaoTexto.Text = "Ao abrir e a cada 6 horas, procura uma versão nova no GitHub e instala sozinho. Versão atual: "
+                + Updater.CurrentText + (Updater.IsInstalledCopy ? "." : " (cópia de desenvolvimento: não se atualiza).");
             LoadFrom(App.Settings);
         }
 
@@ -31,6 +33,7 @@ namespace NotchyWin
             Som.IsChecked = s.Som;
             SomTelaCheia.IsChecked = s.SomEmTelaCheia;
             LimparCentral.IsChecked = s.LimparCentral;
+            AtualizarAuto.IsChecked = s.AtualizarAutomaticamente;
             ArquivoSom.Text = s.ArquivoSom;
             IgnorarApps.Text = string.Join(", ", s.IgnorarApps);
         }
@@ -48,6 +51,7 @@ namespace NotchyWin
             Som = Som.IsChecked == true,
             SomEmTelaCheia = SomTelaCheia.IsChecked == true,
             LimparCentral = LimparCentral.IsChecked == true,
+            AtualizarAutomaticamente = AtualizarAuto.IsChecked == true,
             ArquivoSom = ArquivoSom.Text.Trim(),
             IgnorarApps = IgnorarApps.Text
                 .Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries)
