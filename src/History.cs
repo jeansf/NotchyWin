@@ -222,6 +222,24 @@ namespace NotchyWin
             Touch();
         }
 
+        /// <summary>Marca como lidas as entradas que correspondem a estas notificações (x / clique na ilha).</summary>
+        public void MarkRead(IEnumerable<NotificationItem> items)
+        {
+            bool any = false;
+            foreach (var item in items)
+            {
+                if (item.AppId == NotificationItem.InternalAppId) continue;
+                var entry = Items.Take(300).FirstOrDefault(e =>
+                    !e.Read && e.AppId == item.AppId &&
+                    (item.Id != 0 && e.WinId == item.Id || e.Title == item.Title && e.Body == item.Body) &&
+                    Math.Abs((e.Time - item.Time).TotalSeconds) < 2);
+                if (entry == null) continue;
+                entry.Read = true;
+                any = true;
+            }
+            if (any) Touch();
+        }
+
         public void MarkAllRead()
         {
             bool any = false;

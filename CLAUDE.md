@@ -90,5 +90,6 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 - 2026-12-11: imagens das notificações (foto anexada e avatar) na ilha e no histórico; ícones padronizados (`IconTools`); topo do histórico com botões de ícone, filtro Todas/Não lidas e barra de confirmação; `--historico` e `--captura`; `LEIA-ME.md` virou `README.md` com prints; licença MIT.
 - 2026-12-11: overlay em jogos reforçado (gancho de foco, topmost 400 ms, fila durante tela cheia exclusiva); instalador MSI (WiX 5, por usuário, self-contained) e build no GitHub Actions com Release por tag.
 - 2026-12-11: Actions passa a publicar Release em todo push na `main` (versão 1.1.<run>).
+- 2026-12-14: x, clique no cartão e botão direito na ilha marcam aquelas notificações como lidas no histórico (`IslandWindow.ItemsRead` → `NotificationHistory.MarkRead(items)`); sumir pelo tempo não marca.
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

@@ -447,9 +447,22 @@ namespace NotchyWin
             Relayout(pulse: false);
         }
 
+        /// <summary>
+        /// O usuário viu/dispensou estas notificações (x, clique no cartão ou botão direito).
+        /// O App marca como lidas no histórico. Sumir sozinha pelo tempo NÃO conta como lida.
+        /// </summary>
+        public event Action<IReadOnlyList<NotificationItem>>? ItemsRead;
+
+        void RaiseRead(IEnumerable<NotificationGroup> groups)
+        {
+            var items = groups.SelectMany(g => g.Items).ToList();
+            if (items.Count > 0) ItemsRead?.Invoke(items);
+        }
+
         void Shell_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
+            if (_phase == Phase.Shown) RaiseRead(_groups);
             Disappear(); // botão direito = dispensar tudo
         }
 
@@ -458,13 +471,16 @@ namespace NotchyWin
             if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
             if ((sender as FrameworkElement)?.Tag is not NotificationGroup g) return;
             if (App.Settings.AbrirAppAoClicar) Native.OpenApp(g.AppId);
+            RaiseRead(new[] { g });
             RemoveGroup(g);
         }
 
         void Dismiss_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if ((sender as FrameworkElement)?.Tag is NotificationGroup g) RemoveGroup(g);
+            if ((sender as FrameworkElement)?.Tag is not NotificationGroup g) return;
+            RaiseRead(new[] { g });
+            RemoveGroup(g);
         }
 
         void RemoveGroup(NotificationGroup g)

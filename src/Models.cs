@@ -74,6 +74,7 @@ namespace NotchyWin
         public Brush AvatarBrush => Palette.For(AppName);
 
         public NotificationItem Latest => _items[_items.Count - 1];
+        public IReadOnlyList<NotificationItem> Items => _items;
         public int Count => _items.Count;
         public string CountText => Count > 99 ? "99+" : Count.ToString();
         public bool ShowCount => Count > 1;

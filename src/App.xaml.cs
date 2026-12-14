@@ -56,6 +56,7 @@ namespace NotchyWin
 
             _island = new IslandWindow();
             new WindowInteropHelper(_island).EnsureHandle();
+            _island.ItemsRead += items => History.MarkRead(items);
             _tray = new TrayIcon(this);
             if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase))) OpenHistory();
 
