@@ -26,7 +26,7 @@ namespace NotchyWin
         const double WindowW = 480, WindowH = 640; // área transparente da janela
         const int SpringMs = 560;
         const double RestH = 30;                   // relógio em repouso
-        const double InboxW = 430, InboxRowH = 62, InboxHeaderH = 82; // painel do relógio (abas + resumo)
+        const double InboxW = 430, InboxRowH = 62, InboxHeaderH = 98; // painel do relógio (abas + linha de resumo/ações)
         const int InboxMaxRows = 7;
         const double InboxAutoCloseSeconds = 6;    // fecha sozinho com o mouse longe por esse tempo
 
@@ -656,6 +656,8 @@ namespace NotchyWin
             ClockBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
             ClockCount.Text = unread > 99 ? "99+" : unread.ToString();
             ClockBell.Foreground = unread > 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+            TabBadge.Visibility = ClockBadge.Visibility;
+            TabBadgeText.Text = ClockCount.Text;
 
             if (_calToday != now.Date)
             {

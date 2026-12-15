@@ -101,5 +101,6 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 - 2026-12-15: som mais suave (`notchy-plim-v2`), opção `volumeSom`; painel do relógio fecha em qualquer clique fora (gancho de mouse).
 - 2026-12-15: tela cheia passa a ser detectada no monitor onde a ilha fica (`Native.IsFullscreenOnMonitor`: primeira janela real na ordem Z daquele monitor, ignorando a barra de tarefas, overlays e janelas ocultas/cloaked; maximizada com barra de título não conta), checada a cada 1 s e na troca de foco; o relógio some e o painel fecha.
 - 2026-12-15: relógio com data opcional (`mostrarData`) e sininho; painel com abas Notificações/Calendário, abrindo na aba da parte clicada; `--captura` gera também `calendario.png`.
+- 2026-12-15: abas do painel na mesma ordem do relógio (Calendário à esquerda, Notificações à direita, com contador de não lidas); topo igual nas duas abas (só ⚙ e ˄); ações da aba (ler tudo, apagar tudo, histórico) descem para a linha do resumo, alinhadas com a linha do "Hoje" do calendário.
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.
