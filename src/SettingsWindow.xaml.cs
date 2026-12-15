@@ -26,6 +26,10 @@ namespace NotchyWin
             Select(MonitorGroup, s.Monitor);
             Select(CompactoGroup, s.ModoCompacto);
             Select(SupressaoGroup, s.Supressao);
+            Select(TipoSomGroup, s.TipoSom);
+            Relogio.IsChecked = s.Relogio;
+            MostrarData.IsChecked = s.MostrarData;
+            VolumeSom.Value = s.VolumeSom;
             Escala.Value = s.Escala;
             MaxApps.Value = s.MaxAppsVisiveis;
             Duracao.Value = s.DuracaoSegundos;
@@ -44,6 +48,10 @@ namespace NotchyWin
             Monitor = Selected(MonitorGroup),
             ModoCompacto = Selected(CompactoGroup),
             Supressao = Selected(SupressaoGroup),
+            TipoSom = Selected(TipoSomGroup),
+            Relogio = Relogio.IsChecked == true,
+            MostrarData = MostrarData.IsChecked == true,
+            VolumeSom = (int)Math.Round(VolumeSom.Value),
             Escala = Math.Round(Escala.Value, 2),
             MaxAppsVisiveis = (int)Math.Round(MaxApps.Value),
             DuracaoSegundos = Math.Round(Duracao.Value),
@@ -95,6 +103,12 @@ namespace NotchyWin
             };
             if (dlg.ShowDialog(this) == true) ArquivoSom.Text = dlg.FileName;
         }
+
+        void PreviewSound_Click(object sender, RoutedEventArgs e) => Sound.Play(Build());
+
+        // ao soltar o controle de volume (arrastando ou clicando na trilha), toca uma amostra no volume escolhido
+        void Volume_MouseUp(object sender, MouseButtonEventArgs e) =>
+            Dispatcher.BeginInvoke(new Action(() => Sound.Play(Build())), System.Windows.Threading.DispatcherPriority.Background);
 
         void ClearSound_Click(object sender, RoutedEventArgs e) => ArquivoSom.Text = "";
 

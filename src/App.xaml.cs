@@ -10,7 +10,19 @@ namespace NotchyWin
     public partial class App : Application
     {
         public static Settings Settings { get; private set; } = new Settings();
-        public static bool Paused { get; set; }
+        static bool _paused;
+        /// <summary>Pausar a exibição das notificações (menu da bandeja ou o DockWin, pelo <see cref="ExtensionLink"/>).</summary>
+        public static bool Paused
+        {
+            get => _paused;
+            set
+            {
+                if (_paused == value) return;
+                _paused = value;
+                PausedChanged?.Invoke();
+            }
+        }
+        public static event Action? PausedChanged;
 
         Mutex? _mutex;
         bool _ownsMutex;
@@ -21,6 +33,7 @@ namespace NotchyWin
         SettingsWindow? _settingsWindow;
         HistoryWindow? _historyWindow;
         Updater? _updater;
+        ExtensionLink? _link;
 
         internal NotificationHistory History { get; } = new NotificationHistory();
 
@@ -59,9 +72,12 @@ namespace NotchyWin
             _island = new IslandWindow();
             new WindowInteropHelper(_island).EnsureHandle();
             _island.ItemsRead += items => History.MarkRead(items);
+            _island.AttachHistory(History); // relógio + painel de notificações
             _tray = new TrayIcon(this);
             _updater = new Updater(this);
             _updater.Start();
+            try { _link = new ExtensionLink(this); }
+            catch (Exception ex) { Log.Error(ex); }
             if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase))) OpenHistory();
 
             if (!NotificationWatcher.IsSupported)
@@ -193,6 +209,7 @@ namespace NotchyWin
         protected override void OnExit(ExitEventArgs e)
         {
             if (_ownsMutex) History.SaveNow();
+            _link?.Dispose();
             _tray?.Dispose();
             if (_ownsMutex)
             {

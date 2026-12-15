@@ -10,9 +10,20 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
   <img src="docs/configuracoes.png" alt="Janela de configurações" width="380">
 </p>
 
+<p align="center">
+  <img src="docs/relogio.png" alt="Relógio em repouso no topo da tela, com data, hora e sininho com o contador de não lidas" width="200">
+</p>
+<p align="center">
+  <img src="docs/painel.png" alt="Aba Notificações do painel do relógio, com os botões de ação" width="380">
+  &nbsp;
+  <img src="docs/calendario.png" alt="Aba Calendário do painel do relógio" width="380">
+</p>
+
 ## Recursos
 
+- **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, com botões para marcar tudo como lido, apagar tudo, abrir o histórico e as configurações. As duas abas ficam no topo do painel.
 - Ilha animada no topo da tela, agrupada por app, que pausa com o mouse em cima.
+- **Som próprio**: um "plim" suave de duas notas, feito para o Notchy ([ouça aqui](docs/som-notchy.wav)). Dá para trocar pelo som do Windows ou por um `.wav` seu.
 - **Imagens das notificações**: a foto anexada (ex.: imagem enviada numa conversa) e a foto do contato aparecem na ilha e no histórico.
 - **Histórico** com busca, separação por dia, filtro de não lidas e bolinha azul nas que você ainda não viu.
 - Limpa da central do Windows o que já foi guardado no histórico.
@@ -46,6 +57,8 @@ Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a ú
 | Clicar num cartão | Abre o app que enviou e dispensa o cartão |
 | Botão **x** no cartão | Dispensa só aquele app |
 | Botão direito na ilha | Dispensa tudo |
+| Clicar na **hora** (ou na **data**) do relógio | Abre o painel na aba **Calendário**: mês atual com hoje em destaque, setas para os outros meses e **Hoje** para voltar; clique num dia para ver a data por extenso |
+| Clicar no **sininho** do relógio | Abre o painel na aba **Notificações** (bolinha azul = não lida). No painel: ✓ marca todas como lidas, 🗑 apaga todas (clique duas vezes para confirmar), ícone de relógio abre o histórico completo, ⚙ abre as configurações, ˄ fecha. Clicar numa notificação abre o app; o **x** apaga só ela. O painel fecha sozinho quando você clica fora dele ou deixa o mouse longe por alguns segundos |
 | Clique esquerdo no ícone da bandeja | Mostra na ilha as notificações ainda não lidas (as 8 mais recentes) |
 | **Dois cliques** no ícone da bandeja | Abre o **Histórico** com tudo o que chegou |
 
@@ -77,8 +90,12 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 | `supressao` | `naoPerturbe` | `naoPerturbe` ou `remover` (veja abaixo) |
 | `limparCentral` | true | apaga da central do Windows o que já foi para o histórico |
 | `atualizarAutomaticamente` | true | procura versão nova no GitHub ao abrir e a cada 6 h e instala sozinho |
-| `som` / `somEmTelaCheia` | true / false | toca o som de notificação do Windows |
-| `arquivoSom` | vazio | caminho de um `.wav` seu |
+| `relogio` | true | relógio pequeno no topo quando não há notificação (some em tela cheia); clique para abrir o painel |
+| `mostrarData` | false | mostra a data ao lado da hora (ex.: `ter 15 dez`) |
+| `som` / `somEmTelaCheia` | true / false | toca um som quando chega notificação |
+| `tipoSom` | `notchy` | `notchy` (plim suave próprio) ou `windows` (som padrão do sistema) |
+| `volumeSom` | 50 | 0 a 100 (50 = volume original do som, 100 = o dobro, 0 = mudo) |
+| `arquivoSom` | vazio | caminho de um `.wav` seu (tem prioridade sobre `tipoSom`) |
 | `abrirAppAoClicar` | true | |
 | `ignorarApps` | `[]` | ex.: `["Teams", "Steam"]`: esses apps continuam com o banner do Windows |
 | `maxAppsVisiveis` | 4 | 1 a 6 |

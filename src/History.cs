@@ -109,6 +109,22 @@ namespace NotchyWin
         [JsonIgnore] public Brush AvatarBrush => Palette.For(AppName);
         [JsonIgnore] public string TimeText => Time.LocalDateTime.ToString("HH:mm");
 
+        /// <summary>Hora curta para o painel do relógio: "14:32", "ontem" ou "12/03".</summary>
+        [JsonIgnore]
+        public string ShortWhen
+        {
+            get
+            {
+                var t = Time.LocalDateTime;
+                if (t.Date == DateTime.Today) return t.ToString("HH:mm");
+                if (t.Date == DateTime.Today.AddDays(-1)) return "ontem";
+                return t.ToString("dd/MM");
+            }
+        }
+
+        /// <summary>Texto em uma linha (sem quebras) para o painel do relógio.</summary>
+        [JsonIgnore] public string BodyLine => HasBody ? "· " + Body.Replace("\r", " ").Replace("\n", " ") : "";
+
         /// <summary>Cabeçalho do grupo na janela: "Hoje", "Ontem" ou a data.</summary>
         [JsonIgnore]
         public string DayText

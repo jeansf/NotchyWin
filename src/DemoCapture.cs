@@ -12,7 +12,8 @@ namespace NotchyWin
     /// Modo escondido para gerar os prints da documentação:
     ///   NotchyWin.exe --captura "C:\pasta\de\saida"
     /// Usa uma pasta de dados temporária, não lê as notificações reais, preenche a ilha e o histórico com
-    /// exemplos inventados, salva ilha.png, historico.png, configuracoes.png e preview.png e fecha.
+    /// exemplos inventados, salva ilha.png, historico.png, configuracoes.png, preview.png, painel.png
+    /// (painel do relógio), calendario.png e relogio.png e fecha.
     /// </summary>
     internal static class DemoCapture
     {
@@ -89,9 +90,45 @@ namespace NotchyWin
                 {
                     Log.Error(ex);
                 }
-                app.Quit();
+
+                // painel do relógio (notificações e calendário) e, depois, o relógio em repouso com a data
+                App.Settings.MostrarData = true;
+                island.AttachHistory(history);
+                island.OpenInbox("notificacoes");
+                Later(1.3, () =>
+                {
+                    TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "painel.png"));
+                    island.OpenInbox("calendario");
+                    Later(1.3, () =>
+                    {
+                        TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "calendario.png"));
+                        island.CloseInbox();
+                        Later(1.3, () =>
+                        {
+                            TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "relogio.png"));
+                            app.Quit();
+                        });
+                    });
+                });
             };
             timer.Start();
+        }
+
+        static void Later(double seconds, Action action)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                action();
+            };
+            t.Start();
+        }
+
+        static void TrySave(Func<BitmapSource> render, string path)
+        {
+            try { SavePng(render(), path); }
+            catch (Exception ex) { Log.Error(ex); }
         }
 
         // ------------------------------------------------------------------ imagens de exemplo

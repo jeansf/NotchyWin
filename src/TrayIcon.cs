@@ -39,12 +39,7 @@ namespace NotchyWin
             menu.Items.Add(new WinForms.ToolStripSeparator());
 
             _pause = new WinForms.ToolStripMenuItem("Pausar notificações");
-            _pause.Click += (_, _) =>
-            {
-                App.Paused = !App.Paused;
-                _pause.Checked = App.Paused;
-                UpdateTooltip();
-            };
+            _pause.Click += (_, _) => App.Paused = !App.Paused;
             menu.Items.Add(_pause);
 
             _startup = new WinForms.ToolStripMenuItem("Iniciar com o Windows") { Checked = IsStartupEnabled() };
@@ -89,6 +84,13 @@ namespace NotchyWin
             };
 
             _app.History.Changed += UpdateTooltip;
+            App.PausedChanged += OnPausedChanged; // também muda pelo DockWin
+            UpdateTooltip();
+        }
+
+        void OnPausedChanged()
+        {
+            _pause.Checked = App.Paused;
             UpdateTooltip();
         }
 
@@ -143,6 +145,7 @@ namespace NotchyWin
             if (_disposed) return;
             _disposed = true;
             _app.History.Changed -= UpdateTooltip;
+            App.PausedChanged -= OnPausedChanged;
             _singleClick.Dispose();
             _icon.Visible = false;
             _icon.Dispose();

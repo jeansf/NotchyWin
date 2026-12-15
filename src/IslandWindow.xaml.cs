@@ -25,6 +25,10 @@ namespace NotchyWin
         const double ExpandedW = 430;              // cartão completo
         const double WindowW = 480, WindowH = 640; // área transparente da janela
         const int SpringMs = 560;
+        const double RestH = 30;                   // relógio em repouso
+        const double InboxW = 430, InboxRowH = 62, InboxHeaderH = 82; // painel do relógio (abas + resumo)
+        const int InboxMaxRows = 7;
+        const double InboxAutoCloseSeconds = 6;    // fecha sozinho com o mouse longe por esse tempo
 
         readonly ObservableCollection<NotificationGroup> _groups = new ObservableCollection<NotificationGroup>();
         readonly DispatcherTimer _tick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
@@ -47,6 +51,16 @@ namespace NotchyWin
         bool _hover, _compact;
         int _overflow;
 
+        // relógio em repouso e painel de notificações (clique no relógio)
+        NotificationHistory? _history;
+        readonly DispatcherTimer _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        readonly DispatcherTimer _inboxWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        readonly DispatcherTimer _confirmTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        bool _resting, _inbox, _fullscreen, _confirmDelete, _closed;
+        Native.LowLevelMouseProc? _mouseProc;
+        IntPtr _mouseHook;
+        double _outsideSeconds;
+
         public IslandWindow()
         {
             InitializeComponent();
@@ -55,7 +69,21 @@ namespace NotchyWin
             _tick.Tick += OnTick;
             _topmost.Tick += (_, _) => Native.MakeTopmost(_hwnd);
             _pendingCheck.Tick += (_, _) => FlushPending();
+            _clock.Tick += (_, _) => OnClockTick();
+            _inboxWatch.Tick += (_, _) => OnInboxWatch();
+            _confirmTimer.Tick += (_, _) => CancelConfirm();
             ApplySettings();
+        }
+
+        /// <summary>Liga o relógio/painel ao histórico (o modo --captura não chama, então fica sem relógio).</summary>
+        internal void AttachHistory(NotificationHistory history)
+        {
+            _history = history;
+            InboxList.ItemsSource = history.Items;
+            history.Changed += OnHistoryChanged;
+            UpdateClockText();
+            _clock.Start();
+            UpdateIdle();
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -71,6 +99,17 @@ namespace NotchyWin
 
         protected override void OnClosed(EventArgs e)
         {
+            // ao sair do app o histórico ainda muda (ex.: a janela de histórico marca tudo como lido ao
+            // fechar); a ilha já fechada não pode reagir e tentar aparecer de novo
+            _closed = true;
+            StopOutsideClickWatch();
+            if (_history != null) _history.Changed -= OnHistoryChanged;
+            _clock.Stop();
+            _inboxWatch.Stop();
+            _confirmTimer.Stop();
+            _tick.Stop();
+            _topmost.Stop();
+            _pendingCheck.Stop();
             Native.Unhook(_foregroundHook);
             _foregroundHook = IntPtr.Zero;
             base.OnClosed(e);
@@ -78,7 +117,11 @@ namespace NotchyWin
 
         void OnForegroundChanged()
         {
-            if (_phase != Phase.Hidden)
+            // clicou em outra janela com o painel aberto: fecha
+            if (_inbox && !Shell.IsMouseOver) CloseInbox();
+            // um vídeo/jogo pode ter acabado de entrar em tela cheia: esconde o relógio na hora
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(CheckFullscreen));
+            if (_phase != Phase.Hidden || _resting)
             {
                 Native.MakeTopmost(_hwnd);
                 // reafirma de novo logo depois: alguns jogos se colocam por cima um instante após ganhar o foco
@@ -112,6 +155,9 @@ namespace NotchyWin
             Shell.Margin = new Thickness(0, notch ? 0 : 10, 0, 0);
             Shell.BorderThickness = notch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
             UpdateShape();
+            UpdateClockText(); // liga/desliga a data
+            if (_resting) { _resting = false; Hide(); } // reposiciona com a escala nova
+            UpdateIdle();
         }
 
         // ------------------------------------------------------------------ entrada
@@ -120,20 +166,31 @@ namespace NotchyWin
 
         void Push(NotificationItem item, bool playSound, bool record)
         {
+            if (_closed) return;
             var s = App.Settings;
-            bool fullscreen = Native.IsForegroundFullscreen();
+            bool fullscreen = TargetFullscreen();
 
             // Tela cheia exclusiva: nenhuma janela aparece por cima. Toca o som (se permitido) e guarda
             // para mostrar quando o jogo sair da tela cheia (ou ao dar Alt+Tab).
             if (Native.IsExclusiveFullscreen() && item.AppId != NotificationItem.InternalAppId)
             {
-                if (playSound && s.Som && s.SomEmTelaCheia) Native.PlayNotificationSound(s.ArquivoSom);
+                if (playSound && s.Som && s.SomEmTelaCheia) Sound.Play(s);
                 _pending.Add(item);
                 if (_pending.Count > 30) _pending.RemoveAt(0);
                 _pendingCheck.Start();
                 return;
             }
 
+            // Painel do relógio aberto: a notificação já aparece na lista; só toca o som.
+            if (_inbox)
+            {
+                if (item.AppId != NotificationItem.InternalAppId)
+                {
+                    if (playSound && s.Som && (!fullscreen || s.SomEmTelaCheia)) Sound.Play(s);
+                    return;
+                }
+                CloseInbox();
+            }
 
             AddToGroups(item);
 
@@ -141,7 +198,7 @@ namespace NotchyWin
             _total = _remaining = s.DuracaoSegundos + Math.Min(3, (total - 1) * 0.5);
 
             if (playSound && s.Som && (!fullscreen || s.SomEmTelaCheia) && item.AppId != NotificationItem.InternalAppId)
-                Native.PlayNotificationSound(s.ArquivoSom);
+                Sound.Play(s);
 
             if (_phase == Phase.Hidden)
             {
@@ -165,6 +222,11 @@ namespace NotchyWin
         /// </summary>
         public void ShowRecent(IReadOnlyList<NotificationItem> unread)
         {
+            if (_inbox)
+            {
+                CloseInbox();
+                return;
+            }
             if (unread.Count == 0)
             {
                 Push(NotificationItem.Internal("Tudo lido", "Nenhuma notificação não lida. O histórico completo fica no duplo clique do ícone."), false, false);
@@ -206,12 +268,32 @@ namespace NotchyWin
             _gen++;
             _phase = Phase.Shown;
             _hover = false;
+            ProgressScale.ScaleX = 1;
+            ClockPanel.IsHitTestVisible = false;
+
+            if (_resting && IsVisible)
+            {
+                // já está na tela como relógio: cresce a partir dele (sem piscar)
+                _resting = false;
+                Anim(ClockPanel, OpacityProperty, 0, 120, _soft);
+                Anim(Shell, OpacityProperty, 1, 120, _soft);
+                Anim(ShellScale, ScaleTransform.ScaleXProperty, 1, SpringMs, _spring);
+                Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
+                PositionOnScreen();
+                Relayout(pulse: false);
+                _lastTick = DateTime.UtcNow;
+                _tick.Start();
+                _topmost.Start();
+                return;
+            }
+            _resting = false;
 
             foreach (var (el, dp) in new (IAnimatable, DependencyProperty)[]
             {
                 (Shell, WidthProperty), (Shell, HeightProperty), (Shell, OpacityProperty),
                 (ShellScale, ScaleTransform.ScaleXProperty), (ShellScale, ScaleTransform.ScaleYProperty),
-                (CompactPanel, OpacityProperty), (ExpandedPanel, OpacityProperty)
+                (CompactPanel, OpacityProperty), (ExpandedPanel, OpacityProperty),
+                (ClockPanel, OpacityProperty), (InboxPanel, OpacityProperty)
             })
             {
                 el.BeginAnimation(dp, null);
@@ -223,7 +305,8 @@ namespace NotchyWin
             ShellScale.ScaleX = ShellScale.ScaleY = 0.6;
             CompactPanel.Opacity = 0;
             ExpandedPanel.Opacity = 0;
-            ProgressScale.ScaleX = 1;
+            ClockPanel.Opacity = 0;
+            InboxPanel.Opacity = 0;
 
             PositionOnScreen();
             if (!IsVisible) Show();
@@ -307,6 +390,22 @@ namespace NotchyWin
 
             Anim(CompactPanel, OpacityProperty, 0, 120, _soft);
             Anim(ExpandedPanel, OpacityProperty, 0, 120, _soft);
+
+            if (ClockWanted)
+            {
+                // em vez de sumir, encolhe de volta para o relógio
+                After(130, gen, () =>
+                {
+                    _phase = Phase.Hidden;
+                    _groups.Clear();
+                    _overflow = 0;
+                    _tick.Stop();
+                    _topmost.Stop();
+                    EnterRest();
+                });
+                return;
+            }
+
             Anim(Shell, WidthProperty, SeedW, 340, _inOut);
             Anim(Shell, HeightProperty, SeedH, 340, _inOut);
 
@@ -459,6 +558,11 @@ namespace NotchyWin
         void Shell_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
+            if (_inbox)
+            {
+                CloseInbox();
+                return;
+            }
             if (_phase == Phase.Shown) RaiseRead(_groups);
             Disappear(); // botão direito = dispensar tudo
         }
@@ -494,12 +598,564 @@ namespace NotchyWin
             }
         }
 
+        // ------------------------------------------------------------------ relógio e painel
+
+        /// <summary>O relógio aparece quando não há notificação na tela (e some em tela cheia).</summary>
+        bool ClockWanted => _history != null && App.Settings.Relogio && !_fullscreen;
+
+        void OnClockTick()
+        {
+            UpdateClockText();
+            CheckFullscreen();
+            // segue o monitor ativo e reafirma "por cima de tudo"
+            if (_resting) PositionOnScreen();
+        }
+
+        /// <summary>
+        /// Tela cheia no monitor onde a ilha fica (vídeo, jogo...): o relógio some para não ficar por
+        /// cima. Não basta olhar a janela em foco: o vídeo pode estar num monitor e você trabalhando no outro.
+        /// </summary>
+        bool TargetFullscreen()
+        {
+            try
+            {
+                if (Native.IsExclusiveFullscreen()) return true;
+                var (bounds, _) = Native.GetTargetMonitor(App.Settings.Monitor == "principal");
+                return Native.IsFullscreenOnMonitor(_hwnd, bounds);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+                return false;
+            }
+        }
+
+        void CheckFullscreen()
+        {
+            if (_closed || _history == null) return;
+            bool fs = TargetFullscreen();
+            if (fs == _fullscreen) return;
+            _fullscreen = fs;
+            if (fs && _inbox) CloseInbox();
+            UpdateIdle();
+        }
+
+        static readonly System.Globalization.CultureInfo PtBr = new System.Globalization.CultureInfo("pt-BR");
+
+        void UpdateClockText()
+        {
+            var now = DateTime.Now;
+            ClockTime.Text = now.ToString("HH:mm");
+            bool showDate = App.Settings.MostrarData;
+            ClockDate.Visibility = showDate ? Visibility.Visible : Visibility.Collapsed;
+            // "seg 15 dez" (sem os pontos das abreviações)
+            if (showDate)
+                ClockDate.Text = $"{PtBr.DateTimeFormat.GetAbbreviatedDayName(now.DayOfWeek).TrimEnd('.')} {now.Day} {PtBr.DateTimeFormat.GetAbbreviatedMonthName(now.Month).TrimEnd('.')}";
+
+            int unread = _history?.UnreadCount ?? 0;
+            ClockBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ClockCount.Text = unread > 99 ? "99+" : unread.ToString();
+            ClockBell.Foreground = unread > 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+
+            if (_calToday != now.Date)
+            {
+                // virou o dia com o calendário aberto: redesenha para marcar o novo "hoje"
+                bool firstTime = _calToday == default;
+                _calToday = now.Date;
+                if (!firstTime && _inbox && _tab == "calendario") BuildCalendar();
+            }
+        }
+
+        void OnHistoryChanged()
+        {
+            int before = ClockBadge.Visibility == Visibility.Visible ? ClockCount.Text.Length : 0;
+            UpdateClockText();
+            int after = ClockBadge.Visibility == Visibility.Visible ? ClockCount.Text.Length : 0;
+            if (_inbox)
+            {
+                UpdateInboxHeader();
+                if (_tab == "notificacoes") ResizeInbox();
+            }
+            else if (_resting && before != after)
+            {
+                EnterRest(); // a largura muda com o contador
+            }
+        }
+
+        /// <summary>Sem notificação na tela: mostra o relógio, ou esconde a janela se ele estiver desligado.</summary>
+        void UpdateIdle()
+        {
+            if (_phase != Phase.Hidden || _inbox) return;
+            if (ClockWanted) EnterRest();
+            else FadeOutAndHide();
+        }
+
+        Size RestSize()
+        {
+            ClockContent.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return new Size(Math.Max(78, ClockContent.DesiredSize.Width + 30), RestH);
+        }
+
+        void EnterRest()
+        {
+            if (_hwnd == IntPtr.Zero || _closed) return;
+            int gen = ++_gen;
+            _resting = true;
+            ClockPanel.IsHitTestVisible = true;
+            CompactPanel.IsHitTestVisible = ExpandedPanel.IsHitTestVisible = InboxPanel.IsHitTestVisible = false;
+            ProgressBar.Visibility = Visibility.Hidden;
+            var size = RestSize();
+
+            if (!IsVisible)
+            {
+                foreach (var (el, dp) in new (IAnimatable, DependencyProperty)[]
+                {
+                    (Shell, WidthProperty), (Shell, HeightProperty), (Shell, OpacityProperty),
+                    (ShellScale, ScaleTransform.ScaleXProperty), (ShellScale, ScaleTransform.ScaleYProperty)
+                })
+                {
+                    el.BeginAnimation(dp, null);
+                }
+                Shell.Width = size.Width;
+                Shell.Height = size.Height;
+                Shell.Opacity = 0;
+                ShellScale.ScaleX = ShellScale.ScaleY = 0.8;
+                PositionOnScreen();
+                Show();
+                PositionOnScreen();
+            }
+            Native.MakeTopmost(_hwnd);
+
+            Anim(Shell, OpacityProperty, 1, 200, _soft);
+            Anim(ShellScale, ScaleTransform.ScaleXProperty, 1, SpringMs, _spring);
+            Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
+            Anim(Shell, WidthProperty, size.Width, SpringMs, _spring);
+            Anim(Shell, HeightProperty, size.Height, SpringMs, _spring);
+            Anim(CompactPanel, OpacityProperty, 0, 120, _soft);
+            Anim(ExpandedPanel, OpacityProperty, 0, 120, _soft);
+            Anim(InboxPanel, OpacityProperty, 0, 120, _soft);
+            After(120, gen, () => Anim(ClockPanel, OpacityProperty, 1, 220, _soft));
+        }
+
+        void FadeOutAndHide()
+        {
+            if (!_resting) return;
+            _resting = false;
+            ClockPanel.IsHitTestVisible = false;
+            int gen = ++_gen;
+            Anim(ClockPanel, OpacityProperty, 0, 120, _soft);
+            Anim(ShellScale, ScaleTransform.ScaleXProperty, 0.8, 200, _inOut);
+            Anim(ShellScale, ScaleTransform.ScaleYProperty, 0.8, 200, _inOut);
+            Anim(Shell, OpacityProperty, 0, 200, _inOut, done: () =>
+            {
+                if (gen != _gen || _phase != Phase.Hidden || _inbox || _resting) return;
+                Hide();
+            });
+        }
+
+        /// <summary>Clique no relógio: data/hora abre o calendário; sininho (ou o resto da pílula) abre as notificações.</summary>
+        void ClockPanel_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            string tab = "notificacoes";
+            for (var d = e.OriginalSource as DependencyObject; d != null && d != ClockPanel;
+                 d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            {
+                if (d is FrameworkElement { Tag: string t })
+                {
+                    tab = t;
+                    break;
+                }
+            }
+            OpenInbox(tab);
+        }
+
+        /// <summary>
+        /// Abre o painel do relógio na aba pedida: "notificacoes" (lista com ler tudo / apagar tudo /
+        /// histórico) ou "calendario" (mês atual).
+        /// </summary>
+        public void OpenInbox(string tab = "notificacoes")
+        {
+            if (_history == null || _hwnd == IntPtr.Zero || _closed) return;
+            if (_phase != Phase.Hidden)
+            {
+                _phase = Phase.Hidden;
+                _groups.Clear();
+                _overflow = 0;
+                _tick.Stop();
+            }
+            _gen++;
+            _inbox = true;
+            _resting = false;
+            _outsideSeconds = 0;
+            CancelConfirm();
+
+            if (!IsVisible)
+            {
+                Shell.BeginAnimation(WidthProperty, null);
+                Shell.BeginAnimation(HeightProperty, null);
+                Shell.Width = SeedW;
+                Shell.Height = SeedH;
+                Shell.Opacity = 0;
+                ShellScale.ScaleX = ShellScale.ScaleY = 0.6;
+                PositionOnScreen();
+                Show();
+                PositionOnScreen();
+            }
+            Native.MakeTopmost(_hwnd);
+
+            ClockPanel.IsHitTestVisible = CompactPanel.IsHitTestVisible = ExpandedPanel.IsHitTestVisible = false;
+            InboxPanel.IsHitTestVisible = true;
+            ProgressBar.Visibility = Visibility.Hidden;
+            Anim(Shell, OpacityProperty, 1, 160, _soft);
+            Anim(ShellScale, ScaleTransform.ScaleXProperty, 1, SpringMs, _spring);
+            Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
+            Anim(ClockPanel, OpacityProperty, 0, 100, _soft);
+            Anim(CompactPanel, OpacityProperty, 0, 100, _soft);
+            Anim(ExpandedPanel, OpacityProperty, 0, 100, _soft);
+            Anim(InboxPanel, OpacityProperty, 1, 280, _soft);
+
+            _calMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            _calSelected = DateTime.Today;
+            UpdateInboxHeader();
+            SelectTab(tab == "calendario" ? "calendario" : "notificacoes");
+            InboxList.ApplyTemplate();
+            (InboxList.Template.FindName("Scroll", InboxList) as System.Windows.Controls.ScrollViewer)?.ScrollToTop();
+            _topmost.Start();
+            _inboxWatch.Start();
+            StartOutsideClickWatch();
+        }
+
+        /// <summary>
+        /// Qualquer clique fora da ilha fecha o painel. Não dá para depender da troca de foco: clicar de
+        /// novo na mesma janela que já estava em foco não gera evento nenhum.
+        /// </summary>
+        void StartOutsideClickWatch()
+        {
+            if (_mouseHook != IntPtr.Zero) return;
+            _mouseProc ??= OnGlobalMouse;
+            _mouseHook = Native.HookMouse(_mouseProc);
+        }
+
+        void StopOutsideClickWatch()
+        {
+            Native.UnhookMouse(_mouseHook);
+            _mouseHook = IntPtr.Zero;
+        }
+
+        IntPtr OnGlobalMouse(int code, IntPtr wParam, IntPtr lParam)
+        {
+            if (code >= 0 && _inbox)
+            {
+                int msg = wParam.ToInt32();
+                if (msg == Native.WM_LBUTTONDOWN || msg == Native.WM_RBUTTONDOWN || msg == Native.WM_MBUTTONDOWN)
+                {
+                    var info = System.Runtime.InteropServices.Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam);
+                    if (!IsOverShell(info.X, info.Y))
+                        Dispatcher.BeginInvoke(new Action(CloseInbox)); // fora do gancho: ele precisa voltar rápido
+                }
+            }
+            return Native.CallNextHookEx(_mouseHook, code, wParam, lParam);
+        }
+
+        /// <summary>O ponto (pixels físicos da tela) está sobre a ilha?</summary>
+        bool IsOverShell(int x, int y)
+        {
+            try
+            {
+                if (!Shell.IsVisible) return false;
+                var a = Shell.PointToScreen(new Point(0, 0));
+                var b = Shell.PointToScreen(new Point(Shell.ActualWidth, Shell.ActualHeight));
+                return x >= Math.Min(a.X, b.X) && x <= Math.Max(a.X, b.X) && y >= Math.Min(a.Y, b.Y) && y <= Math.Max(a.Y, b.Y);
+            }
+            catch
+            {
+                return true; // na dúvida, não fecha
+            }
+        }
+
+        public void CloseInbox()
+        {
+            if (!_inbox) return;
+            _inbox = false;
+            StopOutsideClickWatch();
+            _inboxWatch.Stop();
+            _topmost.Stop();
+            CancelConfirm();
+            InboxPanel.IsHitTestVisible = false;
+            Anim(InboxPanel, OpacityProperty, 0, 120, _soft);
+            if (ClockWanted)
+            {
+                EnterRest();
+            }
+            else
+            {
+                _resting = true; // reaproveita a saída do relógio
+                FadeOutAndHide();
+            }
+        }
+
+        void UpdateInboxHeader()
+        {
+            if (_history == null) return;
+            int total = _history.Items.Count;
+            int unread = _history.UnreadCount;
+            InboxSub.Text = _confirmDelete ? "Clique na lixeira de novo para apagar todas"
+                : total == 0 ? "Nada por aqui"
+                : unread == 0 ? (total == 1 ? "1 notificação · tudo lido" : $"{total} notificações · tudo lido")
+                : unread == 1 ? "1 não lida" : $"{unread} não lidas";
+            InboxSub.Foreground = new SolidColorBrush(_confirmDelete ? Color.FromRgb(0xFF, 0x6B, 0x6B) : Color.FromRgb(0x8E, 0x8E, 0x93));
+            InboxReadAll.IsEnabled = unread > 0;
+            InboxDeleteAll.IsEnabled = total > 0;
+            InboxEmpty.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void ResizeInbox()
+        {
+            if (_history == null) return;
+            double h;
+            if (_tab == "calendario")
+            {
+                CalendarPane.Measure(new Size(InboxPanel.Width, double.PositiveInfinity));
+                h = 8 + 46 + CalendarPane.DesiredSize.Height + 14;
+            }
+            else
+            {
+                int n = _history.Items.Count;
+                double listH = n == 0 ? 70 : Math.Min(n, InboxMaxRows) * InboxRowH;
+                InboxList.Height = listH;
+                h = InboxHeaderH + listH + 12;
+            }
+            Anim(Shell, WidthProperty, InboxW, SpringMs, _spring);
+            Anim(Shell, HeightProperty, h, SpringMs, _spring);
+        }
+
+        // ------------------------------------------------------------------ abas e calendário
+
+        string _tab = "notificacoes";
+        DateTime _calMonth, _calSelected, _calToday;
+        bool _selectingTab;
+
+        void SelectTab(string tab)
+        {
+            _tab = tab;
+            _selectingTab = true;
+            TabNotif.IsChecked = tab == "notificacoes";
+            TabCal.IsChecked = tab == "calendario";
+            _selectingTab = false;
+
+            bool cal = tab == "calendario";
+            NotifPane.Visibility = cal ? Visibility.Collapsed : Visibility.Visible;
+            CalendarPane.Visibility = cal ? Visibility.Visible : Visibility.Collapsed;
+            NotifActions.Visibility = cal ? Visibility.Collapsed : Visibility.Visible;
+            CancelConfirm();
+            if (cal) BuildCalendar();
+            ResizeInbox();
+        }
+
+        void Tab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_selectingTab || !_inbox) return;
+            SelectTab(sender == TabCal ? "calendario" : "notificacoes");
+        }
+
+        void BuildCalendar()
+        {
+            var today = DateTime.Today;
+            var fmt = PtBr.DateTimeFormat;
+
+            string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0], PtBr) + s.Substring(1);
+            CalMonth.Text = Cap(_calMonth.ToString("MMMM 'de' yyyy", PtBr));
+            CalSelected.Text = (_calSelected == today ? "Hoje, " : "") + _calSelected.ToString("dddd, d 'de' MMMM 'de' yyyy", PtBr);
+            if (_calSelected != today) CalSelected.Text = Cap(CalSelected.Text);
+            CalTodayBtn.IsEnabled = _calMonth != new DateTime(today.Year, today.Month, 1) || _calSelected != today;
+
+            // cabeçalho: D S T Q Q S S (domingo primeiro, como no Brasil)
+            if (CalWeekdays.Children.Count == 0)
+            {
+                for (int i = 0; i < 7; i++)
+                {
+                    string name = fmt.GetAbbreviatedDayName((DayOfWeek)i).TrimEnd('.');
+                    CalWeekdays.Children.Add(new System.Windows.Controls.TextBlock
+                    {
+                        Text = name.Substring(0, 1).ToUpper(PtBr),
+                        Foreground = new SolidColorBrush(Color.FromRgb(0x77, 0x77, 0x7D)),
+                        FontSize = 11.5,
+                        FontWeight = FontWeights.SemiBold,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 0, 0, 4)
+                    });
+                }
+            }
+
+            CalDays.Children.Clear();
+            var first = _calMonth.AddDays(-(int)_calMonth.DayOfWeek); // domingo antes do dia 1
+            var dim = new SolidColorBrush(Color.FromRgb(0x48, 0x48, 0x4C));
+            var normal = new SolidColorBrush(Color.FromRgb(0xE5, 0xE5, 0xEA));
+            var weekend = new SolidColorBrush(Color.FromRgb(0xA8, 0xA8, 0xAE));
+            var accent = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
+            var hover = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+
+            for (int i = 0; i < 42; i++)
+            {
+                var day = first.AddDays(i);
+                bool inMonth = day.Month == _calMonth.Month;
+                bool isToday = day == today;
+                bool isSelected = day == _calSelected && !isToday;
+                bool isWeekend = day.DayOfWeek == DayOfWeek.Sunday || day.DayOfWeek == DayOfWeek.Saturday;
+
+                var text = new System.Windows.Controls.TextBlock
+                {
+                    Text = day.Day.ToString(),
+                    FontSize = 13,
+                    FontWeight = isToday ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = isToday ? Brushes.White : !inMonth ? dim : isWeekend ? weekend : normal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var cell = new System.Windows.Controls.Border
+                {
+                    Width = 34,
+                    Height = 34,
+                    Margin = new Thickness(0, 1, 0, 1),
+                    CornerRadius = new CornerRadius(17),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Background = isToday ? accent : Brushes.Transparent,
+                    BorderBrush = isSelected ? accent : null,
+                    BorderThickness = new Thickness(isSelected ? 1.5 : 0),
+                    Cursor = Cursors.Hand,
+                    Tag = day,
+                    Child = text
+                };
+                if (!isToday)
+                {
+                    cell.MouseEnter += (_, _) => cell.Background = hover;
+                    cell.MouseLeave += (_, _) => cell.Background = Brushes.Transparent;
+                }
+                cell.MouseLeftButtonUp += CalDay_Click;
+                CalDays.Children.Add(cell);
+            }
+        }
+
+        void CalDay_Click(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if ((sender as FrameworkElement)?.Tag is not DateTime day) return;
+            _calSelected = day;
+            if (day.Month != _calMonth.Month || day.Year != _calMonth.Year) _calMonth = new DateTime(day.Year, day.Month, 1);
+            BuildCalendar();
+        }
+
+        void CalPrev_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _calMonth = _calMonth.AddMonths(-1);
+            BuildCalendar();
+        }
+
+        void CalNext_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _calMonth = _calMonth.AddMonths(1);
+            BuildCalendar();
+        }
+
+        void CalToday_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _calMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            _calSelected = DateTime.Today;
+            BuildCalendar();
+        }
+
+        void OnInboxWatch()
+        {
+            if (!_inbox) return;
+            if (Shell.IsMouseOver) _outsideSeconds = 0;
+            else _outsideSeconds += _inboxWatch.Interval.TotalSeconds;
+            if (_outsideSeconds >= InboxAutoCloseSeconds) CloseInbox();
+        }
+
+        void CancelConfirm()
+        {
+            _confirmTimer.Stop();
+            if (!_confirmDelete) return;
+            _confirmDelete = false;
+            InboxDeleteAll.ClearValue(BackgroundProperty);
+            InboxDeleteAll.ClearValue(ForegroundProperty);
+            UpdateInboxHeader();
+        }
+
+        void InboxReadAll_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            CancelConfirm();
+            _history?.MarkAllRead();
+        }
+
+        void InboxDeleteAll_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (_history == null) return;
+            if (!_confirmDelete)
+            {
+                // pede um segundo clique (3 s) para não apagar sem querer
+                _confirmDelete = true;
+                InboxDeleteAll.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+                InboxDeleteAll.Foreground = Brushes.White;
+                UpdateInboxHeader();
+                _confirmTimer.Stop();
+                _confirmTimer.Start();
+                return;
+            }
+            CancelConfirm();
+            _history.Clear();
+        }
+
+        void InboxHistory_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            CloseInbox();
+            (System.Windows.Application.Current as App)?.OpenHistory();
+        }
+
+        void InboxSettings_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            CloseInbox();
+            (System.Windows.Application.Current as App)?.OpenSettings();
+        }
+
+        void InboxClose_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            CloseInbox();
+        }
+
+        void InboxRow_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+            if ((sender as FrameworkElement)?.Tag is not HistoryEntry entry || _history == null) return;
+            _history.MarkRead(entry);
+            if (App.Settings.AbrirAppAoClicar && entry.CanOpen)
+            {
+                Native.OpenApp(entry.AppId);
+                CloseInbox();
+            }
+        }
+
+        void InboxRemove_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if ((sender as FrameworkElement)?.Tag is HistoryEntry entry) _history?.Remove(entry);
+        }
+
         static bool IsInsideButton(DependencyObject? d)
         {
             while (d != null)
             {
                 if (d is ButtonBase) return true;
-                if (d is System.Windows.Controls.Border b && b.Name == "Card") return false;
+                if (d is System.Windows.Controls.Border b && (b.Name == "Card" || b.Name == "Row")) return false;
                 d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
             }
             return false;

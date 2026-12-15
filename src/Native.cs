@@ -40,6 +40,51 @@ namespace NotchyWin
         [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] static extern IntPtr GetDesktopWindow();
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+        [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr hWnd);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+        const uint GW_HWNDNEXT = 2;
+        const int GWL_STYLE = -16, DWMWA_CLOAKED = 14;
+        const long WS_CAPTION = 0x00C00000, WS_EX_TRANSPARENT = 0x00000020;
+
+        /// <summary>
+        /// Há uma janela em tela cheia (vídeo, jogo, apresentação...) visível neste monitor?
+        /// Olha a janela de cima de tudo naquele monitor (ordem Z), não a janela em foco: um vídeo em
+        /// tela cheia num monitor continua sendo tela cheia enquanto você trabalha no outro.
+        /// Janela maximizada comum (com barra de título) não conta.
+        /// </summary>
+        public static bool IsFullscreenOnMonitor(IntPtr self, RECT m)
+        {
+            for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, GW_HWNDNEXT))
+            {
+                if (h == self || !IsWindowVisible(h) || IsIconic(h)) continue;
+                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+
+                long ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                if ((ex & WS_EX_TOOLWINDOW) != 0 || (ex & WS_EX_TRANSPARENT) != 0) continue; // overlays, menus, dicas
+
+                if (!GetWindowRect(h, out RECT r)) continue;
+                if (r.Right <= m.Left || r.Left >= m.Right || r.Bottom <= m.Top || r.Top >= m.Bottom) continue; // outro monitor
+                if (r.Right - r.Left < 2 || r.Bottom - r.Top < 2) continue;
+
+                var sb = new StringBuilder(64);
+                GetClassName(h, sb, sb.Capacity);
+                string cls = sb.ToString();
+                if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") continue; // barra de tarefas por cima
+                if (cls == "Progman" || cls == "WorkerW") return false;                 // chegou na área de trabalho
+
+                // primeira janela "de verdade" naquele monitor: é ela que aparece por baixo da ilha
+                bool covers = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+                if (!covers) return false;
+                long style = GetWindowLongPtr(h, GWL_STYLE).ToInt64();
+                bool maximizedWithTitle = IsZoomed(h) && (style & WS_CAPTION) == WS_CAPTION;
+                return !maximizedWithTitle;
+            }
+            return false;
+        }
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
@@ -50,6 +95,41 @@ namespace NotchyWin
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
         [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
         [DllImport("winmm.dll", EntryPoint = "PlaySoundW", CharSet = CharSet.Unicode)] static extern bool PlaySoundApi(string? sound, IntPtr module, uint flags);
+        [DllImport("winmm.dll", EntryPoint = "PlaySoundW")] static extern bool PlaySoundMem(IntPtr sound, IntPtr module, uint flags);
+        const uint SND_MEMORY = 0x0004;
+
+        // ---- gancho de mouse global (só enquanto o painel do relógio está aberto)
+        public delegate IntPtr LowLevelMouseProc(int code, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc proc, IntPtr hMod, uint threadId);
+        [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
+        [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string? name);
+        const int WH_MOUSE_LL = 14;
+        public const int WM_LBUTTONDOWN = 0x0201, WM_RBUTTONDOWN = 0x0204, WM_MBUTTONDOWN = 0x0207;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MSLLHOOKSTRUCT { public int X, Y, MouseData, Flags, Time; public IntPtr ExtraInfo; }
+
+        /// <summary>Gancho de baixo nível do mouse (coordenadas em pixels físicos). Guarde o delegate vivo.</summary>
+        public static IntPtr HookMouse(LowLevelMouseProc proc) => SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
+
+        public static void UnhookMouse(IntPtr hook)
+        {
+            if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+        }
+
+        static IntPtr _soundBuffer; // WAV em memória tocando agora (não pode ser liberado antes de trocar)
+
+        /// <summary>Toca um WAV a partir da memória (usado para aplicar o volume do Notchy).</summary>
+        public static void PlayWavBytes(byte[] wav)
+        {
+            IntPtr buffer = Marshal.AllocHGlobal(wav.Length);
+            Marshal.Copy(wav, 0, buffer, wav.Length);
+            PlaySoundMem(buffer, IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); // interrompe o anterior
+            IntPtr old = _soundBuffer;
+            _soundBuffer = buffer;
+            if (old != IntPtr.Zero) Marshal.FreeHGlobal(old);
+        }
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
         [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmod, WinEventProc proc, uint idProcess, uint idThread, uint flags);
         [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
@@ -141,6 +221,9 @@ namespace NotchyWin
         {
             IntPtr fg = GetForegroundWindow();
             if (fg == IntPtr.Zero || IsShellWindow(fg)) return false;
+            // janela maximizada comum (com barra de título) não é tela cheia: com a barra de tarefas
+            // escondida (ou em outro monitor) ela cobre o monitor inteiro e seria confundida com jogo/vídeo
+            if (IsZoomed(fg) && (GetWindowLongPtr(fg, GWL_STYLE).ToInt64() & WS_CAPTION) == WS_CAPTION) return false;
             if (!GetWindowRect(fg, out RECT r)) return false;
 
             var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
@@ -158,6 +241,9 @@ namespace NotchyWin
             string cls = sb.ToString();
             return cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd";
         }
+
+        public static void PlayWav(string path) =>
+            PlaySoundApi(path, IntPtr.Zero, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
 
         public static void PlayNotificationSound(string customWav)
         {
