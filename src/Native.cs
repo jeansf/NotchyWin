@@ -170,15 +170,30 @@ namespace NotchyWin
             SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(ex));
         }
 
+        /// <summary>
+        /// Janela da dica (ToolTip) aberta no momento. A ilha se reafirma topmost a cada 400 ms e passaria
+        /// por cima da dica (que também é uma janela topmost): por isso a dica sobe junto, logo depois.
+        /// </summary>
+        public static IntPtr OpenToolTip;
+
         public static void MakeTopmost(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return;
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            RaiseToolTip(hwnd);
         }
 
         public static void PlaceTopmost(IntPtr hwnd, int x, int y, int w, int h)
         {
             SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            RaiseToolTip(hwnd);
+        }
+
+        static void RaiseToolTip(IntPtr except)
+        {
+            IntPtr tip = OpenToolTip;
+            if (tip != IntPtr.Zero && tip != except)
+                SetWindowPos(tip, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
 
         /// <summary>Retângulo físico (pixels) do monitor alvo e a escala de DPI dele.</summary>

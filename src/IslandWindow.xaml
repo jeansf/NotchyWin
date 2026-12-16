@@ -526,11 +526,8 @@
                                 </RadioButton>
                             </StackPanel>
                         </Border>
-                        <!-- o mesmo em todas as abas: pausar, configurações e fechar -->
+                        <!-- o mesmo em todas as abas: configurações e fechar -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="InboxPause" Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="13"
-                                    Background="Transparent" Margin="0,0,4,0" Content="&#xE708;" ToolTip="Pausar notificações"
-                                    Click="InboxPause_Click" />
                             <Button Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="14" Background="Transparent"
                                     Content="&#xE713;" ToolTip="Configurações" Click="InboxSettings_Click" />
                             <Button Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="13" Background="Transparent"
@@ -628,6 +625,8 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="InboxSub" Foreground="#FF8E8E93" FontSize="12.5" VerticalAlignment="Center" />
                             <StackPanel x:Name="NotifActions" Grid.Column="1" Orientation="Horizontal">
+                                <Button x:Name="InboxPause" Style="{StaticResource IconBtn}" Width="28" Height="28" FontSize="12.5"
+                                        Margin="0,0,6,0" Content="&#xE708;" ToolTip="Pausar notificações" Click="InboxPause_Click" />
                                 <Button x:Name="InboxReadAll" Style="{StaticResource IconBtn}" Width="28" Height="28" FontSize="12.5"
                                         Content="&#xE73E;" ToolTip="Marcar todas como lidas" Click="InboxReadAll_Click" />
                                 <Button x:Name="InboxDeleteAll" Style="{StaticResource IconBtn}" Width="28" Height="28" FontSize="12.5"

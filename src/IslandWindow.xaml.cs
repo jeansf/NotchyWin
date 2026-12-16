@@ -62,6 +62,22 @@ namespace NotchyWin
         double _outsideSeconds;
         DateTime _inboxOpenedAt;
 
+        static IslandWindow()
+        {
+            // as dicas abrem numa janela própria; guarda qual está aberta para ela ficar acima da ilha
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ToolTip), System.Windows.Controls.ToolTip.OpenedEvent,
+                new RoutedEventHandler((s, _) =>
+                {
+                    if (PresentationSource.FromVisual((Visual)s) is HwndSource src)
+                    {
+                        Native.OpenToolTip = src.Handle;
+                        Native.MakeTopmost(src.Handle);
+                    }
+                }));
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.ToolTip), System.Windows.Controls.ToolTip.ClosedEvent,
+                new RoutedEventHandler((_, _) => Native.OpenToolTip = IntPtr.Zero));
+        }
+
         public IslandWindow()
         {
             InitializeComponent();
@@ -1504,7 +1520,7 @@ namespace NotchyWin
             }
             else
             {
-                InboxPause.Background = Brushes.Transparent;
+                InboxPause.ClearValue(BackgroundProperty);
                 InboxPause.ClearValue(ForegroundProperty);
             }
             UpdateClockText();
