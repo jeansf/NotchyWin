@@ -508,6 +508,12 @@
                                 <TextBlock x:Name="ClockTime" Foreground="White" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
+                        <!-- área de transferência (opção areaTransferencia): abre a aba Copiados -->
+                        <Border x:Name="ClockClip" Tag="areatransferencia" Style="{StaticResource ClockPart}" Margin="2,0,0,0"
+                                ToolTip="Área de transferência" Visibility="Collapsed">
+                            <TextBlock Text="&#xE77F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="#FF8E8E93" VerticalAlignment="Center" />
+                        </Border>
                         <!-- sininho: abre as notificações -->
                         <Border x:Name="ClockNotifPart" Tag="notificacoes" Style="{StaticResource ClockPart}" Margin="2,0,0,0" ToolTip="Notificações">
                             <StackPanel Orientation="Horizontal">
@@ -519,12 +525,6 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                             </StackPanel>
-                        </Border>
-                        <!-- área de transferência (opção areaTransferencia): abre a aba Copiados -->
-                        <Border x:Name="ClockClip" Tag="areatransferencia" Style="{StaticResource ClockPart}" Margin="2,0,0,0"
-                                ToolTip="Área de transferência" Visibility="Collapsed">
-                            <TextBlock Text="&#xE77F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
-                                       Foreground="#FF8E8E93" VerticalAlignment="Center" />
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -560,6 +560,14 @@
                                         <TextBlock x:Name="TabCalText" Text="Calendário" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
                                     </StackPanel>
                                 </RadioButton>
+                                <RadioButton x:Name="TabClip" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
+                                             Margin="2,0,0,0" Visibility="Collapsed" Checked="Tab_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE77F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
+                                                   VerticalAlignment="Center" Margin="0,1,0,0" />
+                                        <TextBlock x:Name="TabClipText" Text="Copiados" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
+                                    </StackPanel>
+                                </RadioButton>
                                 <RadioButton x:Name="TabNotif" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
                                              MinWidth="132" Margin="2,0,0,0" Checked="Tab_Checked">
                                     <StackPanel Orientation="Horizontal">
@@ -571,14 +579,6 @@
                                             <TextBlock x:Name="TabBadgeText" Foreground="White" FontSize="9.5" FontWeight="SemiBold"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="TabClip" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
-                                             Margin="2,0,0,0" Visibility="Collapsed" Checked="Tab_Checked">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE77F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
-                                                   VerticalAlignment="Center" Margin="0,1,0,0" />
-                                        <TextBlock x:Name="TabClipText" Text="Copiados" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
