@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -60,6 +60,7 @@ namespace NotchyWin
         Native.LowLevelMouseProc? _mouseProc;
         IntPtr _mouseHook;
         double _outsideSeconds;
+        DateTime _inboxOpenedAt;
 
         public IslandWindow()
         {
@@ -79,7 +80,7 @@ namespace NotchyWin
         internal void AttachHistory(NotificationHistory history)
         {
             _history = history;
-            InboxList.ItemsSource = history.Items;
+            InboxList.ItemsSource = _inboxRows;
             history.Changed += OnHistoryChanged;
             UpdateClockText();
             _clock.Start();
@@ -118,7 +119,9 @@ namespace NotchyWin
         void OnForegroundChanged()
         {
             // clicou em outra janela com o painel aberto: fecha
-            if (_inbox && !Shell.IsMouseOver) CloseInbox();
+            // (logo depois de abrir pela bandeja o foco ainda está mudando por causa do próprio clique: ignora;
+            // clique fora de verdade é pego pelo gancho de mouse)
+            if (_inbox && !Shell.IsMouseOver && (DateTime.Now - _inboxOpenedAt).TotalMilliseconds > 800) CloseInbox();
             // um vídeo/jogo pode ter acabado de entrar em tela cheia: esconde o relógio na hora
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(CheckFullscreen));
             if (_phase != Phase.Hidden || _resting)
@@ -154,6 +157,8 @@ namespace NotchyWin
             bool notch = s.Estilo == "notch";
             Shell.Margin = new Thickness(0, notch ? 0 : 10, 0, 0);
             Shell.BorderThickness = notch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
+            ApplyAppearance(s.Aparencia == "vidro");
+            SetMedia(_mediaState); // opção "midia" pode ter mudado
             UpdateShape();
             UpdateClockText(); // liga/desliga a data
             if (_resting) { _resting = false; Hide(); } // reposiciona com a escala nova
@@ -281,6 +286,7 @@ namespace NotchyWin
                 Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
                 PositionOnScreen();
                 Relayout(pulse: false);
+                RevealContent();
                 _lastTick = DateTime.UtcNow;
                 _tick.Start();
                 _topmost.Start();
@@ -318,6 +324,7 @@ namespace NotchyWin
             Anim(ShellScale, ScaleTransform.ScaleXProperty, 1, SpringMs, _spring);
             Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
             Relayout(pulse: false);
+            RevealContent();
 
             _lastTick = DateTime.UtcNow;
             _tick.Start();
@@ -388,8 +395,10 @@ namespace NotchyWin
             _hover = false;
             int gen = ++_gen;
 
-            Anim(CompactPanel, OpacityProperty, 0, 120, _soft);
-            Anim(ExpandedPanel, OpacityProperty, 0, 120, _soft);
+            Conceal(CompactPanel);
+            Conceal(ExpandedPanel);
+            Anim(CompactPanel, OpacityProperty, 0, 140, _soft);
+            Anim(ExpandedPanel, OpacityProperty, 0, 140, _soft);
 
             if (ClockWanted)
             {
@@ -430,9 +439,95 @@ namespace NotchyWin
         {
             _gen++;
             _phase = Phase.Shown;
+            // o mouse voltou enquanto sumia: o conteúdo (que já começou a desfocar e apagar) volta inteiro
+            ClearConceal(CompactPanel);
+            ClearConceal(ExpandedPanel);
+            Anim(_compact && !_hover ? CompactPanel : ExpandedPanel, OpacityProperty, 1, 160, _soft);
             Anim(Shell, OpacityProperty, 1, 160, _soft);
             Anim(ShellScale, ScaleTransform.ScaleXProperty, 1, SpringMs, _spring);
             Anim(ShellScale, ScaleTransform.ScaleYProperty, 1, SpringMs, _spring);
+        }
+
+        // ------------------------------------------------------------------ transição do conteúdo
+
+        /// <summary>
+        /// Entrada do conteúdo: a ilha estica primeiro (mola) e o conteúdo vem logo atrás, saindo de um
+        /// desfoque e descendo uns pixels. O desfoque é tirado no fim (efeito parado ainda custa).
+        /// </summary>
+        void Reveal(UIElement el, int delayMs, double fromY = -8, double fromBlur = 12, bool fade = false)
+        {
+            var shift = el.RenderTransform as TranslateTransform;
+            if (shift == null || shift.IsFrozen)
+            {
+                shift = new TranslateTransform();
+                el.RenderTransform = shift;
+            }
+            var blur = new System.Windows.Media.Effects.BlurEffect { Radius = fromBlur, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+            el.Effect = blur;
+            var begin = TimeSpan.FromMilliseconds(delayMs);
+            // antes do BeginTime vale o valor base: já começa no ponto de partida (senão pisca no lugar final)
+            shift.Y = fromY;
+            if (fade) el.Opacity = 0;
+            var dur = TimeSpan.FromMilliseconds(360);
+
+            var move = new DoubleAnimation(fromY, 0, dur) { BeginTime = begin, EasingFunction = _soft };
+            shift.BeginAnimation(TranslateTransform.YProperty, move, HandoffBehavior.SnapshotAndReplace);
+            var sharpen = new DoubleAnimation(fromBlur, 0, TimeSpan.FromMilliseconds(300)) { BeginTime = begin, EasingFunction = _soft };
+            sharpen.Completed += (_, _) => { if (el.Effect == blur) el.Effect = null; };
+            blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, sharpen);
+            if (fade)
+            {
+                var show = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)) { BeginTime = begin, EasingFunction = _soft };
+                el.BeginAnimation(OpacityProperty, show, HandoffBehavior.SnapshotAndReplace);
+            }
+        }
+
+        /// <summary>Saída do conteúdo: sobe um pouco e desfoca enquanto some (a opacidade é animada por quem chama).</summary>
+        void Conceal(UIElement el)
+        {
+            var shift = el.RenderTransform as TranslateTransform;
+            if (shift == null || shift.IsFrozen)
+            {
+                shift = new TranslateTransform();
+                el.RenderTransform = shift;
+            }
+            var blur = new System.Windows.Media.Effects.BlurEffect { Radius = 0, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+            el.Effect = blur;
+            shift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -6, TimeSpan.FromMilliseconds(160)) { EasingFunction = _inOut });
+            blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, new DoubleAnimation(0, 10, TimeSpan.FromMilliseconds(160)) { EasingFunction = _inOut });
+        }
+
+        /// <summary>Desfaz o <see cref="Conceal"/>: sem desfoque e no lugar.</summary>
+        static void ClearConceal(UIElement el)
+        {
+            el.Effect = null;
+            if (el.RenderTransform is TranslateTransform t && !t.IsFrozen)
+            {
+                t.BeginAnimation(TranslateTransform.YProperty, null);
+                t.Y = 0;
+            }
+        }
+
+        /// <summary>Cartões da ilha entrando um depois do outro.</summary>
+        void RevealContent()
+        {
+            // a saída anterior (Conceal) deixou o painel expandido desfocado e deslocado: volta ao normal,
+            // senão a notificação seguinte aparece embaçada, como se tivesse um vidro por cima
+            ClearConceal(ExpandedPanel);
+            Reveal(CompactPanel, 90);
+            GroupsList.UpdateLayout();
+            for (int i = 0; i < GroupsList.Items.Count; i++)
+                if (GroupsList.ItemContainerGenerator.ContainerFromIndex(i) is UIElement c)
+                    Reveal(c, 90 + i * 55, fromY: -10, fade: true);
+        }
+
+        /// <summary>Linhas visíveis do painel entrando em cascata.</summary>
+        void RevealInboxRows()
+        {
+            InboxList.UpdateLayout();
+            for (int i = 0; i < Math.Min(InboxList.Items.Count, InboxMaxRows + 1); i++)
+                if (InboxList.ItemContainerGenerator.ContainerFromIndex(i) is UIElement c)
+                    Reveal(c, 110 + i * 40, fromY: -8, fromBlur: 8, fade: true);
         }
 
         static void Anim(IAnimatable target, DependencyProperty dp, double to, int ms, IEasingFunction ease, Action? done = null)
@@ -471,6 +566,50 @@ namespace NotchyWin
         }
 
         // ------------------------------------------------------------------ visual
+
+        /// <summary>
+        /// Sólido = preto do notch. Vidro = o mesmo do DockWin: degradê escuro translúcido com borda clara
+        /// (desfoque de verdade exigiria outra janela atrás acompanhando a animação a cada quadro).
+        /// </summary>
+        void ApplyAppearance(bool glass)
+        {
+            static SolidColorBrush B(uint argb) => new SolidColorBrush(Color.FromArgb(
+                (byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
+            static LinearGradientBrush V(params (uint argb, double at)[] stops)
+            {
+                var g = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+                foreach (var (argb, at) in stops)
+                    g.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb), at));
+                return g;
+            }
+
+            if (glass)
+            {
+                Shell.Background = V((0xD2323237, 0), (0xE21B1B1E, 1));
+                Shell.BorderBrush = V((0x5AFFFFFF, 0), (0x16FFFFFF, 0.6), (0x22FFFFFF, 1));
+                Resources["CardFill"] = B(0x1CFFFFFF);
+                Resources["CardHover"] = B(0x2AFFFFFF);
+                Resources["RingBrush"] = B(0xFF26262A);
+                Resources["Stack1"] = B(0x26FFFFFF);
+                Resources["Stack2"] = B(0x14FFFFFF);
+                Resources["RowFill"] = B(0x16FFFFFF);
+                Resources["ChildFill"] = B(0x0CFFFFFF);
+                Resources["RowHover"] = B(0x26FFFFFF);
+            }
+            else
+            {
+                Shell.Background = B(0xFF000000);
+                Shell.BorderBrush = B(0x1CFFFFFF);
+                Resources["CardFill"] = B(0xFF1C1C1E);
+                Resources["CardHover"] = B(0xFF26262A);
+                Resources["RingBrush"] = B(0xFF000000);
+                Resources["Stack1"] = B(0xFF2A2A2D);
+                Resources["Stack2"] = B(0xFF1E1E21);
+                Resources["RowFill"] = B(0xFF1A1A1C);
+                Resources["ChildFill"] = B(0xFF141416);
+                Resources["RowHover"] = B(0xFF242427);
+            }
+        }
 
         void UpdateShape()
         {
@@ -607,6 +746,7 @@ namespace NotchyWin
         {
             UpdateClockText();
             CheckFullscreen();
+            if (_inbox && _tab == "midia") UpdateMediaProgress();
             // segue o monitor ativo e reafirma "por cima de tudo"
             if (_resting) PositionOnScreen();
         }
@@ -676,7 +816,11 @@ namespace NotchyWin
             if (_inbox)
             {
                 UpdateInboxHeader();
-                if (_tab == "notificacoes") ResizeInbox();
+                if (_tab == "notificacoes")
+                {
+                    RebuildInboxRows();
+                    ResizeInbox();
+                }
             }
             else if (_resting && before != after)
             {
@@ -788,6 +932,7 @@ namespace NotchyWin
             }
             _gen++;
             _inbox = true;
+            _inboxOpenedAt = DateTime.Now;
             _resting = false;
             _outsideSeconds = 0;
             CancelConfirm();
@@ -819,8 +964,10 @@ namespace NotchyWin
 
             _calMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             _calSelected = DateTime.Today;
+            _expanded.Clear(); // abre sempre com os grupos fechados
+            RebuildInboxRows();
             UpdateInboxHeader();
-            SelectTab(tab == "calendario" ? "calendario" : "notificacoes");
+            SelectTab(tab == "calendario" || tab == "midia" ? tab : "notificacoes");
             InboxList.ApplyTemplate();
             (InboxList.Template.FindName("Scroll", InboxList) as System.Windows.Controls.ScrollViewer)?.ScrollToTop();
             _topmost.Start();
@@ -921,10 +1068,15 @@ namespace NotchyWin
                 CalendarPane.Measure(new Size(InboxPanel.Width, double.PositiveInfinity));
                 h = 8 + 46 + CalendarPane.DesiredSize.Height + 14;
             }
+            else if (_tab == "midia")
+            {
+                MediaPane.Measure(new Size(InboxPanel.Width - 16, double.PositiveInfinity));
+                h = 8 + 46 + 10 + MediaPane.DesiredSize.Height + 16;
+            }
             else
             {
-                int n = _history.Items.Count;
-                double listH = n == 0 ? 70 : Math.Min(n, InboxMaxRows) * InboxRowH;
+                double rowsH = _inboxRows.Sum(r => r.Footprint);
+                double listH = _inboxRows.Count == 0 ? 70 : Math.Min(rowsH, InboxMaxRows * InboxRowH);
                 InboxList.Height = listH;
                 h = InboxHeaderH + listH + 12;
             }
@@ -940,25 +1092,164 @@ namespace NotchyWin
 
         void SelectTab(string tab)
         {
+            if (tab == "midia" && !HasMedia) tab = "notificacoes";
             _tab = tab;
             _selectingTab = true;
+            TabMedia.IsChecked = tab == "midia";
             TabNotif.IsChecked = tab == "notificacoes";
             TabCal.IsChecked = tab == "calendario";
             _selectingTab = false;
 
-            bool cal = tab == "calendario";
-            NotifPane.Visibility = cal ? Visibility.Collapsed : Visibility.Visible;
+            bool cal = tab == "calendario", media = tab == "midia", notif = tab == "notificacoes";
+            NotifPane.Visibility = notif ? Visibility.Visible : Visibility.Collapsed;
             CalendarPane.Visibility = cal ? Visibility.Visible : Visibility.Collapsed;
-            NotifActions.Visibility = cal ? Visibility.Collapsed : Visibility.Visible;
+            MediaPane.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
             CancelConfirm();
             if (cal) BuildCalendar();
+            else if (media) UpdateMediaPane();
+            else RebuildInboxRows();
             ResizeInbox();
+            // conteúdo da aba entra em cascata enquanto o painel estica
+            if (cal) Reveal(CalendarPane, 60, fromY: -6, fromBlur: 8, fade: true);
+            else if (media) Reveal(MediaPane, 60, fromY: -6, fromBlur: 10, fade: true);
+            else RevealInboxRows();
         }
 
         void Tab_Checked(object sender, RoutedEventArgs e)
         {
             if (_selectingTab || !_inbox) return;
-            SelectTab(sender == TabCal ? "calendario" : "notificacoes");
+            SelectTab(sender == TabCal ? "calendario" : sender == TabMedia ? "midia" : "notificacoes");
+        }
+
+        // ------------------------------------------------------------------ mídia (tocando agora)
+
+        MediaWatcher? _media;
+        MediaState? _mediaState;
+        bool _eqRunning;
+
+        bool HasMedia => _mediaState != null && App.Settings.Midia;
+
+        /// <summary>Liga a pílula e a aba Mídia ao que o Windows diz que está tocando.</summary>
+        internal void AttachMedia(MediaWatcher media)
+        {
+            _media = media;
+            media.Changed += SetMedia;
+            SetMedia(media.Current);
+        }
+
+        /// <summary>Novo estado da mídia (null = nada tocando). Também usado pelo --captura com dados de exemplo.</summary>
+        internal void SetMedia(MediaState? state)
+        {
+            if (_closed) return;
+            bool hadMedia = ClockMedia.Visibility == Visibility.Visible;
+            _mediaState = state;
+            bool has = HasMedia;
+
+            ClockMedia.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+            ClockMedia.ToolTip = has ? $"{state!.Title}{(state.Artist.Length > 0 ? " · " + state.Artist : "")}" : null;
+            ClockCover.Background = has && state!.Cover != null ? new ImageBrush(state.Cover) { Stretch = Stretch.UniformToFill } : null;
+            SetEqualizer(has && state!.IsPlaying);
+
+            // com 3 abas elas ficam no tamanho do texto para caber
+            TabMedia.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+            TabCal.MinWidth = TabNotif.MinWidth = has ? 0 : 132;
+
+            if (_inbox)
+            {
+                if (_tab == "midia" && !has) SelectTab("notificacoes");
+                else if (_tab == "midia") UpdateMediaPane();
+            }
+            else if (_resting && hadMedia != has)
+            {
+                EnterRest(); // a pílula muda de largura
+            }
+        }
+
+        /// <summary>Barrinhas do equalizador: dançam tocando, ficam baixas pausado.</summary>
+        void SetEqualizer(bool playing)
+        {
+            if (playing == _eqRunning) return;
+            _eqRunning = playing;
+            double[] periods = { 0.42, 0.31, 0.5, 0.36 };
+            double[] lows = { 0.25, 0.4, 0.2, 0.35 };
+            int i = 0;
+            foreach (var child in ClockEq.Children)
+            {
+                if (child is not FrameworkElement bar || bar.RenderTransform is not ScaleTransform st) continue;
+                if (st.IsFrozen)
+                {
+                    st = new ScaleTransform(1, 0.3);
+                    bar.RenderTransform = st;
+                }
+                if (playing)
+                {
+                    var a = new DoubleAnimation(lows[i % 4], 1.0, TimeSpan.FromSeconds(periods[i % 4]))
+                    {
+                        AutoReverse = true,
+                        RepeatBehavior = RepeatBehavior.Forever,
+                        EasingFunction = _inOut,
+                        BeginTime = TimeSpan.FromMilliseconds(i * 90)
+                    };
+                    st.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+                }
+                else
+                {
+                    st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.25, TimeSpan.FromMilliseconds(250)) { EasingFunction = _soft });
+                }
+                i++;
+            }
+        }
+
+        void UpdateMediaPane()
+        {
+            var s = _mediaState;
+            if (s == null) return;
+            MediaApp.Text = s.AppName.Length > 0 ? "Tocando no " + s.AppName : "Tocando agora";
+            if (!s.IsPlaying) MediaApp.Text = s.AppName.Length > 0 ? "Pausado · " + s.AppName : "Pausado";
+            MediaTitle.Text = s.Title;
+            MediaArtist.Text = s.Artist;
+            MediaArtist.Visibility = s.Artist.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            MediaCover.Background = s.Cover != null ? new ImageBrush(s.Cover) { Stretch = Stretch.UniformToFill } : null;
+            MediaPlay.Content = s.IsPlaying ? "" : "";
+            MediaPlay.ToolTip = s.IsPlaying ? "Pausar" : "Tocar";
+            MediaPrev.IsEnabled = s.CanPrevious;
+            MediaNext.IsEnabled = s.CanNext;
+            MediaPlay.IsEnabled = s.CanPlayPause;
+            MediaTimeline.Visibility = s.HasTimeline ? Visibility.Visible : Visibility.Collapsed;
+            UpdateMediaProgress();
+        }
+
+        void UpdateMediaProgress()
+        {
+            var s = _mediaState;
+            if (s == null || !s.HasTimeline) return;
+            var pos = s.CurrentPosition;
+            double frac = Math.Clamp(pos.TotalSeconds / s.Duration.TotalSeconds, 0, 1);
+            double track = MediaTrack.ActualWidth > 0 ? MediaTrack.ActualWidth : InboxPanel.Width - 20;
+            MediaFill.Width = track * frac;
+            MediaPos.Text = FormatTime(pos);
+            MediaDur.Text = "-" + FormatTime(s.Duration - pos);
+        }
+
+        static string FormatTime(TimeSpan t) =>
+            t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+
+        void MediaPrev_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _media?.Previous();
+        }
+
+        void MediaPlay_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _media?.PlayPause();
+        }
+
+        void MediaNext_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _media?.Next();
         }
 
         void BuildCalendar()
@@ -1114,11 +1405,54 @@ namespace NotchyWin
             _history.Clear();
         }
 
-        void InboxHistory_Click(object sender, RoutedEventArgs e)
+        // ------------------------------------------------------------------ grupos por app no painel
+
+        readonly ObservableCollection<InboxRow> _inboxRows = new ObservableCollection<InboxRow>();
+        readonly HashSet<string> _expanded = new HashSet<string>();
+
+        /// <summary>
+        /// Monta a lista do painel: um grupo por app, na ordem da notificação mais recente de cada um.
+        /// Grupo fechado = só a mais recente (com a pilha e o total); aberto = todas, as antigas recuadas.
+        /// </summary>
+        void RebuildInboxRows()
+        {
+            if (_history == null) return;
+            var groups = new List<List<HistoryEntry>>();
+            var byKey = new Dictionary<string, List<HistoryEntry>>();
+            foreach (var entry in _history.Items) // do mais novo para o mais antigo
+            {
+                if (!byKey.TryGetValue(entry.GroupKey, out var list))
+                {
+                    list = new List<HistoryEntry>();
+                    byKey[entry.GroupKey] = list;
+                    groups.Add(list);
+                }
+                list.Add(entry);
+            }
+            _expanded.RemoveWhere(k => !byKey.TryGetValue(k, out var g) || g.Count < 2);
+
+            _inboxRows.Clear();
+            foreach (var g in groups)
+            {
+                bool open = _expanded.Contains(g[0].GroupKey);
+                _inboxRows.Add(new InboxRow(g[0], g, isChild: false, expanded: open));
+                if (!open) continue;
+                for (int i = 1; i < g.Count; i++) _inboxRows.Add(new InboxRow(g[i], g, isChild: true, expanded: true));
+            }
+        }
+
+        void InboxToggle_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            CloseInbox();
-            (System.Windows.Application.Current as App)?.OpenHistory();
+            if ((sender as FrameworkElement)?.Tag is InboxRow row) ToggleGroup(row.Entry.GroupKey);
+        }
+
+        /// <summary>Abre ou fecha o grupo de um app no painel (também usado pelo --captura).</summary>
+        internal void ToggleGroup(string key)
+        {
+            if (!_expanded.Remove(key)) _expanded.Add(key);
+            RebuildInboxRows();
+            ResizeInbox();
         }
 
         void InboxSettings_Click(object sender, RoutedEventArgs e)
@@ -1137,8 +1471,9 @@ namespace NotchyWin
         void InboxRow_Click(object sender, MouseButtonEventArgs e)
         {
             if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
-            if ((sender as FrameworkElement)?.Tag is not HistoryEntry entry || _history == null) return;
-            _history.MarkRead(entry);
+            if ((sender as FrameworkElement)?.Tag is not InboxRow row || _history == null) return;
+            var entry = row.Entry;
+            _history.MarkReadEntries(row.Targets); // grupo fechado: lê todas daquele app
             if (App.Settings.AbrirAppAoClicar && entry.CanOpen)
             {
                 Native.OpenApp(entry.AppId);
@@ -1149,7 +1484,7 @@ namespace NotchyWin
         void InboxRemove_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
-            if ((sender as FrameworkElement)?.Tag is HistoryEntry entry) _history?.Remove(entry);
+            if ((sender as FrameworkElement)?.Tag is InboxRow row) _history?.RemoveEntries(row.Targets);
         }
 
         static bool IsInsideButton(DependencyObject? d)

@@ -31,9 +31,9 @@ namespace NotchyWin
         TrayIcon? _tray;
         DispatcherTimer? _accessRetry;
         SettingsWindow? _settingsWindow;
-        HistoryWindow? _historyWindow;
         Updater? _updater;
         ExtensionLink? _link;
+        MediaWatcher? _media;
 
         internal NotificationHistory History { get; } = new NotificationHistory();
 
@@ -73,12 +73,16 @@ namespace NotchyWin
             new WindowInteropHelper(_island).EnsureHandle();
             _island.ItemsRead += items => History.MarkRead(items);
             _island.AttachHistory(History); // relógio + painel de notificações
+            _media = new MediaWatcher(Dispatcher);
+            _island.AttachMedia(_media);
+            _ = _media.StartAsync(); // tocando agora (capa na pílula, aba Mídia)
             _tray = new TrayIcon(this);
             _updater = new Updater(this);
             _updater.Start();
             try { _link = new ExtensionLink(this); }
             catch (Exception ex) { Log.Error(ex); }
-            if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase))) OpenHistory();
+            if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase)))
+                _ = Dispatcher.BeginInvoke(new Action(OpenHistory), DispatcherPriority.Loaded);
 
             if (!NotificationWatcher.IsSupported)
             {
@@ -171,19 +175,11 @@ namespace NotchyWin
             _settingsWindow.Activate();
         }
 
-        public void OpenHistory()
-        {
-            if (_historyWindow != null)
-            {
-                if (_historyWindow.WindowState == WindowState.Minimized) _historyWindow.WindowState = WindowState.Normal;
-                _historyWindow.Activate();
-                return;
-            }
-            _historyWindow = new HistoryWindow(this, History);
-            _historyWindow.Closed += (_, _) => _historyWindow = null;
-            _historyWindow.Show();
-            _historyWindow.Activate();
-        }
+        /// <summary>
+        /// Abre o painel de notificações da ilha (substituiu a antiga janela de histórico). O nome fica
+        /// porque o DockWin chama por aqui (evento NotchyWin.AbrirHistorico).
+        /// </summary>
+        public void OpenHistory() => _island?.OpenInbox("notificacoes");
 
         public void SaveSettings(Settings settings)
         {
@@ -210,6 +206,7 @@ namespace NotchyWin
         {
             if (_ownsMutex) History.SaveNow();
             _link?.Dispose();
+            _media?.Dispose();
             _tray?.Dispose();
             if (_ownsMutex)
             {

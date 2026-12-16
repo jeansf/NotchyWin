@@ -1,8 +1,8 @@
 # Notchy para Windows
 
-As notificações do Windows aparecem numa "ilha" preta no topo da tela, no estilo Dynamic Island / notch do Mac. Elas surgem com animação de mola, ficam alguns segundos e somem sozinhas. Quando chegam várias, ficam agrupadas por app. Funcionam por cima de qualquer janela, inclusive vídeos e jogos em tela cheia (modo janela sem bordas). Tudo fica guardado num histórico bonito, sem precisar abrir a central do Windows.
+As notificações do Windows aparecem numa "ilha" preta no topo da tela, no estilo Dynamic Island / notch do Mac. Elas surgem com animação de mola, ficam alguns segundos e somem sozinhas. Quando chegam várias, ficam agrupadas por app. Funcionam por cima de qualquer janela, inclusive vídeos e jogos em tela cheia (modo janela sem bordas). Tudo fica guardado no painel do relógio, agrupado por app, sem precisar abrir a central do Windows.
 
-![Ilha de notificações e janela de histórico do Notchy](docs/preview.png)
+![Ilha de notificações e painel de notificações do Notchy](docs/preview.png)
 
 <p align="center">
   <img src="docs/ilha.png" alt="A ilha com notificações agrupadas por app" width="380">
@@ -18,14 +18,32 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
   &nbsp;
   <img src="docs/calendario.png" alt="Aba Calendário do painel do relógio" width="380">
 </p>
+<p align="center">
+  <img src="docs/midia.png" alt="Aba Mídia com capa, progresso e controles" width="380">
+</p>
+
+**Fundo de vidro** (opção *Fundo > Vidro*, o mesmo visual do DockWin):
+
+<p align="center">
+  <img src="docs/vidro-relogio.png" alt="Relógio com fundo de vidro, mostrando a capa e o equalizador da música tocando" width="300">
+</p>
+<p align="center">
+  <img src="docs/vidro-ilha.png" alt="Ilha com fundo de vidro" width="380">
+  &nbsp;
+  <img src="docs/vidro-midia.png" alt="Aba Mídia com fundo de vidro" width="380">
+</p>
 
 ## Recursos
 
-- **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, com botões para marcar tudo como lido, apagar tudo, abrir o histórico e as configurações. As duas abas ficam no topo do painel.
+- **Dois fundos**: *Sólido* (o preto clássico do notch) ou *Vidro* (translúcido com borda clara, igual ao DockWin). Vale para o modo ilha e para o modo notch.
+- **Controle de mídia**: com algo tocando (Spotify, YouTube no navegador, player de vídeo...), o relógio mostra a capa e um equalizador animado. Clique nele para abrir a aba **Mídia**: capa grande, título, artista, progresso e os botões anterior / tocar-pausar / próxima.
+- **Transição suave**: quando chega notificação, a pílula estica com efeito de mola e os cartões entram um depois do outro, saindo de um leve desfoque.
+
+- **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, agrupadas por app (a mais recente em destaque), com botões para marcar tudo como lido, apagar tudo e abrir as configurações. As duas abas ficam no topo do painel.
 - Ilha animada no topo da tela, agrupada por app, que pausa com o mouse em cima.
 - **Som próprio**: um "plim" suave de duas notas, feito para o Notchy ([ouça aqui](docs/som-notchy.wav)). Dá para trocar pelo som do Windows ou por um `.wav` seu.
-- **Imagens das notificações**: a foto anexada (ex.: imagem enviada numa conversa) e a foto do contato aparecem na ilha e no histórico.
-- **Histórico** com busca, separação por dia, filtro de não lidas e bolinha azul nas que você ainda não viu.
+- **Imagens das notificações**: a foto anexada (ex.: imagem enviada numa conversa) e a foto do contato aparecem na ilha e no painel.
+- **Agrupadas por app**: no painel, as notificações do mesmo app viram uma pilha com a mais recente em destaque e o total ao lado; clique no total para ver as outras.
 - Limpa da central do Windows o que já foi guardado no histórico.
 - Pílula discreta em jogos e vídeos em tela cheia.
 - Janela de configurações, som próprio, apps ignorados, iniciar com o Windows.
@@ -57,10 +75,11 @@ Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a ú
 | Clicar num cartão | Abre o app que enviou e dispensa o cartão |
 | Botão **x** no cartão | Dispensa só aquele app |
 | Botão direito na ilha | Dispensa tudo |
+| Clicar na **capa** da música no relógio (aparece com algo tocando) | Abre o painel na aba **Mídia**: tocar/pausar, anterior, próxima e o progresso |
 | Clicar na **hora** (ou na **data**) do relógio | Abre o painel na aba **Calendário**: mês atual com hoje em destaque, setas para os outros meses e **Hoje** para voltar; clique num dia para ver a data por extenso |
-| Clicar no **sininho** do relógio | Abre o painel na aba **Notificações** (bolinha azul = não lida). No painel: ✓ marca todas como lidas, 🗑 apaga todas (clique duas vezes para confirmar), ícone de relógio abre o histórico completo, ⚙ abre as configurações, ˄ fecha. Clicar numa notificação abre o app; o **x** apaga só ela. O painel fecha sozinho quando você clica fora dele ou deixa o mouse longe por alguns segundos |
+| Clicar no **sininho** do relógio | Abre o painel na aba **Notificações** (bolinha azul = não lida). No painel: ✓ marca todas como lidas, 🗑 apaga todas (clique duas vezes para confirmar), ⚙ abre as configurações, ˄ fecha. As do mesmo app ficam empilhadas: o número ao lado (ex.: **3 ˅**) abre o grupo e mostra as outras. Clicar numa notificação abre o app e marca como lida (na pilha fechada, todas do app); o **x** apaga (na pilha fechada, o grupo todo). O painel fecha sozinho quando você clica fora dele ou deixa o mouse longe por alguns segundos |
 | Clique esquerdo no ícone da bandeja | Mostra na ilha as notificações ainda não lidas (as 8 mais recentes) |
-| **Dois cliques** no ícone da bandeja | Abre o **Histórico** com tudo o que chegou |
+| **Dois cliques** no ícone da bandeja | Abre o painel de **Notificações** |
 
 ### Em jogos
 
@@ -73,7 +92,11 @@ Diferente do overlay do Discord, o Notchy **não injeta nada dentro do jogo**, e
 
 ### Histórico
 
-A janela de histórico (dois cliques no ícone da bandeja, *bandeja > Histórico…* ou `NotchyWin.exe --historico`) guarda as últimas 1000 notificações, agrupadas por dia, com busca e filtro **Todas / Não lidas**. As que você ainda não viu têm uma bolinha azul; ao fechar a janela, todas viram lidas. Clicar numa notificação abre o app que a enviou; passando o mouse aparece o **x** para remover. No topo ficam os botões para marcar todas como lidas, limpar o histórico (pede confirmação) e abrir as configurações. Passar o mouse no ícone da bandeja mostra quantas estão sem ler.
+O Notchy guarda as últimas 1000 notificações e mostra todas no painel do relógio (sininho, dois cliques no ícone da bandeja, *bandeja > Notificações* ou `NotchyWin.exe --historico`). Elas ficam **agrupadas por app**: a mais recente aparece em destaque, com uma pilha por baixo e o total ao lado; clique no total para abrir o grupo. As que você ainda não viu têm uma bolinha azul. Passar o mouse no ícone da bandeja mostra quantas estão sem ler.
+
+<p align="center">
+  <img src="docs/grupo.png" alt="Painel com o grupo de mensagens de um app aberto" width="380">
+</p>
 
 Com **Limpar a central do Windows** ligado (padrão), cada notificação é apagada da central do Windows alguns segundos depois de ser guardada no histórico, e ao abrir o Notchy traz para o histórico o que já estava na central.
 
@@ -85,6 +108,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 |---|---|---|
 | `duracaoSegundos` | 5 | 2 a 30 |
 | `estilo` | `ilha` | `ilha` (flutuante) ou `notch` (colado na borda de cima) |
+| `aparencia` | `solido` | `solido` (preto) ou `vidro` (translúcido, igual ao DockWin) |
 | `monitor` | `ativo` | `ativo` (onde está a janela em foco) ou `principal` |
 | `modoCompacto` | `telaCheia` | `telaCheia`, `sempre` ou `nunca` |
 | `supressao` | `naoPerturbe` | `naoPerturbe` ou `remover` (veja abaixo) |
@@ -92,6 +116,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 | `atualizarAutomaticamente` | true | procura versão nova no GitHub ao abrir e a cada 6 h e instala sozinho |
 | `relogio` | true | relógio pequeno no topo quando não há notificação (some em tela cheia); clique para abrir o painel |
 | `mostrarData` | false | mostra a data ao lado da hora (ex.: `ter 15 dez`) |
+| `midia` | true | com algo tocando, mostra a capa no relógio e a aba **Mídia** com os controles |
 | `som` / `somEmTelaCheia` | true / false | toca um som quando chega notificação |
 | `tipoSom` | `notchy` | `notchy` (plim suave próprio) ou `windows` (som padrão do sistema) |
 | `volumeSom` | 50 | 0 a 100 (50 = volume original do som, 100 = o dobro, 0 = mudo) |

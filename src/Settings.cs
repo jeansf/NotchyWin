@@ -15,12 +15,14 @@ namespace NotchyWin
         {
             "duracaoSegundos: quanto tempo a notificação fica na tela (2 a 30).",
             "estilo: \"ilha\" (flutuante, tipo Dynamic Island) ou \"notch\" (colado na borda de cima).",
+            "aparencia: \"solido\" (preto) ou \"vidro\" (translúcido, igual ao DockWin).",
             "monitor: \"ativo\" (monitor da janela em foco, ex.: o do jogo) ou \"principal\".",
             "modoCompacto: \"telaCheia\" (só uma pílula discreta em jogos/vídeos em tela cheia), \"sempre\" ou \"nunca\". Passe o mouse para expandir.",
             "supressao: \"naoPerturbe\" (recomendado: ligue o Não incomodar do Windows) ou \"remover\" (apaga a notificação nativa assim que chega; o banner do Windows pode piscar por um instante e ela some da central).",
             "limparCentral: depois que o Notchy guarda a notificação no histórico, ela é apagada da central do Windows.",
             "som / somEmTelaCheia: toca um som ao chegar notificação. tipoSom: \"notchy\" (som próprio, suave) ou \"windows\". volumeSom: 0 a 100 (50 = volume original do som). arquivoSom: caminho de um .wav seu (opcional; tem prioridade).",
             "relogio: relógio pequeno sempre no topo; clique na data/hora para o calendário ou no sininho para as notificações (ler tudo, apagar tudo...). mostrarData: mostra a data ao lado da hora.",
+            "midia: com algo tocando (Spotify, navegador...), a pílula mostra a capa e o painel ganha a aba Mídia com os controles.",
             "abrirAppAoClicar: clicar na notificação abre o app que a enviou.",
             "ignorarApps: apps que o Notchy deixa por conta do Windows. Ex.: [\"Teams\", \"Steam\"].",
             "maxAppsVisiveis: quantos apps diferentes aparecem empilhados ao mesmo tempo (1 a 6).",
@@ -32,6 +34,7 @@ namespace NotchyWin
         [JsonPropertyName("_ajuda")] public string[] Ajuda { get; set; } = HelpText;
         [JsonPropertyName("duracaoSegundos")] public double DuracaoSegundos { get; set; } = 5;
         [JsonPropertyName("estilo")] public string Estilo { get; set; } = "ilha";
+        [JsonPropertyName("aparencia")] public string Aparencia { get; set; } = "solido";
         [JsonPropertyName("monitor")] public string Monitor { get; set; } = "ativo";
         [JsonPropertyName("modoCompacto")] public string ModoCompacto { get; set; } = "telaCheia";
         [JsonPropertyName("supressao")] public string Supressao { get; set; } = "naoPerturbe";
@@ -42,6 +45,7 @@ namespace NotchyWin
         [JsonPropertyName("volumeSom")] public int VolumeSom { get; set; } = 50;
         [JsonPropertyName("relogio")] public bool Relogio { get; set; } = true;
         [JsonPropertyName("mostrarData")] public bool MostrarData { get; set; } = false;
+        [JsonPropertyName("midia")] public bool Midia { get; set; } = true;
         [JsonPropertyName("arquivoSom")] public string ArquivoSom { get; set; } = "";
         [JsonPropertyName("abrirAppAoClicar")] public bool AbrirAppAoClicar { get; set; } = true;
         [JsonPropertyName("ignorarApps")] public List<string> IgnorarApps { get; set; } = new List<string>();
@@ -121,6 +125,7 @@ namespace NotchyWin
             IntervaloLeituraMs = Math.Clamp(IntervaloLeituraMs, 150, 2000);
             MaxAppsVisiveis = Math.Clamp(MaxAppsVisiveis, 1, 6);
             Estilo = Pick(Estilo, "ilha", "ilha", "notch");
+            Aparencia = Pick(Aparencia, "solido", "solido", "vidro");
             Monitor = Pick(Monitor, "ativo", "ativo", "principal");
             ModoCompacto = Pick(ModoCompacto, "telaCheia", "telaCheia", "sempre", "nunca");
             Supressao = Pick(Supressao, "naoPerturbe", "naoPerturbe", "remover");

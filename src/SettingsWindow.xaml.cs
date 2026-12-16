@@ -23,12 +23,14 @@ namespace NotchyWin
         void LoadFrom(Settings s)
         {
             Select(EstiloGroup, s.Estilo);
+            Select(AparenciaGroup, s.Aparencia);
             Select(MonitorGroup, s.Monitor);
             Select(CompactoGroup, s.ModoCompacto);
             Select(SupressaoGroup, s.Supressao);
             Select(TipoSomGroup, s.TipoSom);
             Relogio.IsChecked = s.Relogio;
             MostrarData.IsChecked = s.MostrarData;
+            Midia.IsChecked = s.Midia;
             VolumeSom.Value = s.VolumeSom;
             Escala.Value = s.Escala;
             MaxApps.Value = s.MaxAppsVisiveis;
@@ -45,12 +47,14 @@ namespace NotchyWin
         Settings Build() => new Settings
         {
             Estilo = Selected(EstiloGroup),
+            Aparencia = Selected(AparenciaGroup),
             Monitor = Selected(MonitorGroup),
             ModoCompacto = Selected(CompactoGroup),
             Supressao = Selected(SupressaoGroup),
             TipoSom = Selected(TipoSomGroup),
             Relogio = Relogio.IsChecked == true,
             MostrarData = MostrarData.IsChecked == true,
+            Midia = Midia.IsChecked == true,
             VolumeSom = (int)Math.Round(VolumeSom.Value),
             Escala = Math.Round(Escala.Value, 2),
             MaxAppsVisiveis = (int)Math.Round(MaxApps.Value),

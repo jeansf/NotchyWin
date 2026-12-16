@@ -12,8 +12,8 @@ namespace NotchyWin
     /// Modo escondido para gerar os prints da documentação:
     ///   NotchyWin.exe --captura "C:\pasta\de\saida"
     /// Usa uma pasta de dados temporária, não lê as notificações reais, preenche a ilha e o histórico com
-    /// exemplos inventados, salva ilha.png, historico.png, configuracoes.png, preview.png, painel.png
-    /// (painel do relógio), calendario.png e relogio.png e fecha.
+    /// exemplos inventados, salva ilha.png, configuracoes.png, painel.png (painel do relógio, agrupado
+    /// por app), preview.png (ilha + painel), grupo.png (um grupo aberto), calendario.png e relogio.png e fecha.
     /// </summary>
     internal static class DemoCapture
     {
@@ -46,9 +46,13 @@ namespace NotchyWin
                 Item("jogos", "Jogos", game, "Conquista desbloqueada", "Você completou 100 partidas. Parabéns!", 60 * 26),
                 Item("loja", "Loja", shop, "Seu pedido saiu para entrega", "Chega hoje até as 18h.", 60 * 24 + 15),
                 Item("musica", "Música", music, "Nova playlist pronta", "Seus favoritos da semana estão esperando.", 60 * 3),
+                Item("email", "Email", mail, "Fatura disponível", "Sua fatura de dezembro já pode ser paga.", 60 * 2),
             };
             foreach (var it in older) history.Add(it);
             foreach (var e in history.Items) history.MarkRead(e);
+            // mais mensagens da mesma pessoa: viram um grupo no painel
+            history.Add(Item("mensagens", "Mensagens", msg, "Ana Souza", "Já estamos no aeroporto ✈️", 50));
+            history.Add(Item("mensagens", "Mensagens", msg, "Ana Souza", "Chegamos! Depois te mando as fotos", 20));
 
             var recent = new[]
             {
@@ -67,8 +71,6 @@ namespace NotchyWin
                 island.Push(it);
             }
 
-            var historyWindow = new HistoryWindow(app, history);
-            historyWindow.Show();
             var settingsWindow = new SettingsWindow(app) { Left = 40, Top = 40, WindowStartupLocation = WindowStartupLocation.Manual };
             settingsWindow.Show();
 
@@ -76,28 +78,44 @@ namespace NotchyWin
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
+                BitmapSource? islandImg = null;
                 try
                 {
-                    var islandImg = Render(island, island.Shell, pad: 10);
-                    var historyImg = Render(historyWindow, (FrameworkElement)historyWindow.Content, pad: 12);
+                    islandImg = Render(island, island.Shell, pad: 10);
                     var settingsImg = Render(settingsWindow, (FrameworkElement)settingsWindow.Content, pad: 12);
                     SavePng(islandImg, Path.Combine(outFolder, "ilha.png"));
-                    SavePng(historyImg, Path.Combine(outFolder, "historico.png"));
                     SavePng(settingsImg, Path.Combine(outFolder, "configuracoes.png"));
-                    SavePng(Compose(islandImg, historyImg), Path.Combine(outFolder, "preview.png"));
                 }
                 catch (Exception ex)
                 {
                     Log.Error(ex);
                 }
 
-                // painel do relógio (notificações e calendário) e, depois, o relógio em repouso com a data
+                // painel do relógio (notificações agrupadas, grupo aberto, calendário) e o relógio em repouso com a data
                 App.Settings.MostrarData = true;
                 island.AttachHistory(history);
+                island.SetMedia(DemoMedia());
                 island.OpenInbox("notificacoes");
                 Later(1.3, () =>
                 {
-                    TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "painel.png"));
+                    try
+                    {
+                        var panelImg = Render(island, island.Shell, pad: 10);
+                        SavePng(panelImg, Path.Combine(outFolder, "painel.png"));
+                        if (islandImg != null) SavePng(Compose(islandImg, panelImg), Path.Combine(outFolder, "preview.png"));
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex);
+                    }
+                    island.ToggleGroup("demo.mensagens");
+                    Later(1.3, () =>
+                    {
+                    TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "grupo.png"));
+                    island.OpenInbox("midia");
+                    Later(1.3, () =>
+                    {
+                    TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "midia.png"));
                     island.OpenInbox("calendario");
                     Later(1.3, () =>
                     {
@@ -106,12 +124,91 @@ namespace NotchyWin
                         Later(1.3, () =>
                         {
                             TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "relogio.png"));
-                            app.Quit();
+                            CaptureGlass(app, island, recent, outFolder);
                         });
+                    });
+                    });
                     });
                 });
             };
             timer.Start();
+        }
+
+        /// <summary>Aparência "vidro": painel, relógio e ilha por cima de um papel de parede colorido (vidro-*.png).</summary>
+        static void CaptureGlass(App app, IslandWindow island, NotificationItem[] recent, string outFolder)
+        {
+            App.Settings.Aparencia = "vidro";
+            island.ApplySettings();
+            island.OpenInbox("notificacoes");
+            Later(1.3, () =>
+            {
+                TrySave(() => OnWallpaper(Render(island, island.Shell, pad: 10)), Path.Combine(outFolder, "vidro-painel.png"));
+                island.OpenInbox("midia");
+                Later(1.3, () =>
+                {
+                TrySave(() => OnWallpaper(Render(island, island.Shell, pad: 10)), Path.Combine(outFolder, "vidro-midia.png"));
+                island.CloseInbox();
+                Later(1.3, () =>
+                {
+                    TrySave(() => OnWallpaper(Render(island, island.Shell, pad: 10)), Path.Combine(outFolder, "vidro-relogio.png"));
+                    // uma rodada que some sozinha antes: a seguinte não pode ficar embaçada (saída deixava o desfoque)
+                    App.Settings.DuracaoSegundos = 2;
+                    island.Push(recent[0]);
+                    Later(4.5, () =>
+                    {
+                    foreach (var it in recent) island.Push(it);
+                    Later(2.8, () =>
+                    {
+                        TrySave(() => OnWallpaper(Render(island, island.Shell, pad: 10)), Path.Combine(outFolder, "vidro-ilha.png"));
+                        app.Quit();
+                    });
+                    });
+                });
+                });
+            });
+        }
+
+        /// <summary>Música de exemplo tocando (capa desenhada aqui, sem nada real).</summary>
+        static MediaState DemoMedia() => new MediaState
+        {
+            Title = "Luz do Fim de Tarde",
+            Artist = "Banda Exemplo",
+            AppName = "Spotify",
+            IsPlaying = true,
+            CanPrevious = true,
+            CanNext = true,
+            CanPlayPause = true,
+            Position = TimeSpan.FromSeconds(83),
+            PositionAt = DateTimeOffset.Now,
+            Duration = TimeSpan.FromSeconds(214),
+            Cover = Draw(240, 240, dc =>
+            {
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(255, 94, 98), Color.FromRgb(255, 195, 113), 60), null, new Rect(0, 0, 240, 240));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)), null, new Point(150, 105), 46, 46);
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(120, 60, 20, 90)), null, new Rect(0, 170, 240, 70));
+            })
+        };
+
+        /// <summary>Põe o print sobre um "papel de parede" colorido, para o vidro translúcido aparecer.</summary>
+        static BitmapSource OnWallpaper(BitmapSource img)
+        {
+            double w = img.PixelWidth / Scale, h = img.PixelHeight / Scale;
+            const double m = 36;
+            double W = w + m * 2, H = h + m * 2;
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen())
+            {
+                dc.PushClip(new RectangleGeometry(new Rect(0, 0, W, H), 24, 24));
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(20, 60, 140), Color.FromRgb(150, 50, 120), 30), null, new Rect(0, 0, W, H));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(200, 255, 159, 10)), null, new Point(W * 0.78, H * 0.28), W * 0.22, W * 0.22);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(170, 48, 209, 88)), null, new Point(W * 0.15, H * 0.8), W * 0.2, W * 0.2);
+                dc.DrawImage(img, new Rect(m, m, w, h));
+                dc.Pop();
+            }
+            var rtb = new RenderTargetBitmap((int)Math.Ceiling(W * Scale), (int)Math.Ceiling(H * Scale), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
+            rtb.Render(v);
+            rtb.Freeze();
+            return rtb;
         }
 
         static void Later(double seconds, Action action)

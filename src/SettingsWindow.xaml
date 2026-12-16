@@ -59,6 +59,20 @@
                             <Grid Style="{StaticResource Row}">
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Fundo" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Preto sólido, ou vidro translúcido igual ao do DockWin." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentBox}">
+                                    <StackPanel x:Name="AparenciaGroup" Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="aparencia" Tag="solido" Content="Sólido" />
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="aparencia" Tag="vidro" Content="Vidro" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
                                     <TextBlock Text="Tamanho" Style="{StaticResource RowTitle}" />
                                     <TextBlock Text="Escala da ilha na tela." Style="{StaticResource RowDesc}" />
                                 </StackPanel>
@@ -101,6 +115,15 @@
                                     <TextBlock Text="Mostra a data ao lado da hora (ex.: seg 15 dez). Clique nela para abrir o calendário." Style="{StaticResource RowDesc}" />
                                 </StackPanel>
                                 <CheckBox x:Name="MostrarData" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}" IsEnabled="{Binding IsChecked, ElementName=Relogio}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Controle de mídia" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Com algo tocando (Spotify, YouTube, player...), a capa aparece no relógio. Clique nela para pausar, pular e ver o progresso." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="Midia" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
                             <Border Style="{StaticResource Divider}" />
                             <Grid Style="{StaticResource Row}">

@@ -16,6 +16,43 @@ using System.Windows.Threading;
 
 namespace NotchyWin
 {
+    /// <summary>
+    /// Uma linha do painel do relógio. As notificações do mesmo app viram um grupo: a mais recente
+    /// fica em destaque (com uma "pilha" atrás e o total), e as outras aparecem ao expandir.
+    /// </summary>
+    public sealed class InboxRow
+    {
+        public InboxRow(HistoryEntry entry, IReadOnlyList<HistoryEntry> group, bool isChild, bool expanded)
+        {
+            Entry = entry;
+            Group = group;
+            IsChild = isChild;
+            Expanded = expanded;
+        }
+
+        public HistoryEntry Entry { get; }
+        /// <summary>Todas as notificações do app, da mais nova para a mais antiga.</summary>
+        public IReadOnlyList<HistoryEntry> Group { get; }
+        public bool IsChild { get; }
+        public bool Expanded { get; }
+
+        public bool IsHead => !IsChild;
+        public bool HasMore => IsHead && Group.Count > 1;
+        /// <summary>Grupo fechado: a linha representa todas (pilha atrás, ações valem para o grupo).</summary>
+        public bool Collapsed => HasMore && !Expanded;
+        public bool ShowStack => Collapsed;
+        public bool Unread => Collapsed ? Group.Any(e => !e.Read) : !Entry.Read;
+        public string CountText => Group.Count > 99 ? "99+" : Group.Count.ToString();
+        public string Chevron => Expanded ? "" : "";
+        public string ToggleTip => Expanded ? "Recolher" : $"Ver as {Group.Count} de {Entry.AppName}";
+        public string RemoveTip => Collapsed ? $"Apagar as {Group.Count}" : "Apagar";
+        public double RowHeight => IsChild ? 54 : 58;
+        /// <summary>Altura ocupada na lista (linha + pilha + espaço), para dimensionar o painel.</summary>
+        public double Footprint => RowHeight + (ShowStack ? 8 : 0) + 5;
+        /// <summary>Linhas que o clique / x afetam.</summary>
+        public IEnumerable<HistoryEntry> Targets => Collapsed ? Group : new[] { Entry };
+    }
+
     /// <summary>Uma notificação guardada no histórico (salva em historico.json).</summary>
     public sealed class HistoryEntry : INotifyPropertyChanged
     {
@@ -272,6 +309,31 @@ namespace NotchyWin
             if (!Items.Remove(entry)) return;
             entry.DeleteMedia();
             Touch();
+        }
+
+        /// <summary>Marca várias de uma vez (um grupo do painel), avisando só uma vez.</summary>
+        public void MarkReadEntries(IEnumerable<HistoryEntry> entries)
+        {
+            bool any = false;
+            foreach (var e in entries.Where(e => !e.Read).ToList())
+            {
+                e.Read = true;
+                any = true;
+            }
+            if (any) Touch();
+        }
+
+        /// <summary>Apaga várias de uma vez (um grupo do painel).</summary>
+        public void RemoveEntries(IEnumerable<HistoryEntry> entries)
+        {
+            bool any = false;
+            foreach (var e in entries.ToList())
+            {
+                if (!Items.Remove(e)) continue;
+                e.DeleteMedia();
+                any = true;
+            }
+            if (any) Touch();
         }
 
         public void Clear()

@@ -10,6 +10,15 @@
         UseLayoutRounding="True">
 
     <Window.Resources>
+        <!-- Preenchimentos que mudam com a aparência (sólido/vidro): trocados em IslandWindow.ApplyAppearance -->
+        <SolidColorBrush x:Key="CardFill" Color="#FF1C1C1E" />
+        <SolidColorBrush x:Key="CardHover" Color="#FF26262A" />
+        <SolidColorBrush x:Key="RingBrush" Color="Black" />
+        <SolidColorBrush x:Key="Stack1" Color="#FF2A2A2D" />
+        <SolidColorBrush x:Key="Stack2" Color="#FF1E1E21" />
+        <SolidColorBrush x:Key="RowFill" Color="#FF1A1A1C" />
+        <SolidColorBrush x:Key="ChildFill" Color="#FF141416" />
+        <SolidColorBrush x:Key="RowHover" Color="#FF242427" />
         <BooleanToVisibilityConverter x:Key="BoolVis" />
 
         <!-- Botão "x" que aparece ao passar o mouse no cartão -->
@@ -52,10 +61,10 @@
                             <Setter Property="Background" Value="Transparent" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsMulti}" Value="True">
-                                    <Setter Property="Background" Value="#FF1C1C1E" />
+                                    <Setter Property="Background" Value="{DynamicResource CardFill}" />
                                 </DataTrigger>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="#FF26262A" />
+                                    <Setter Property="Background" Value="{DynamicResource CardHover}" />
                                 </Trigger>
                             </Style.Triggers>
                         </Style>
@@ -93,7 +102,7 @@
                                     </Ellipse.Fill>
                                 </Ellipse>
                                 <Border Width="20" Height="20" CornerRadius="6" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                        BorderBrush="Black" BorderThickness="2" Background="#FF2C2C2E">
+                                        BorderBrush="{DynamicResource RingBrush}" BorderThickness="2" Background="#FF2C2C2E">
                                     <Grid>
                                         <Border CornerRadius="4" Background="{Binding AvatarBrush}" />
                                         <Border CornerRadius="4" Visibility="{Binding HasIcon, Converter={StaticResource BoolVis}}">
@@ -170,9 +179,9 @@
                 </Border>
 
                 <!-- "Pilha" estilo iOS embaixo do cartão -->
-                <Border Height="6" Margin="18,0,18,0" CornerRadius="0,0,10,10" Background="#FF2A2A2D"
+                <Border Height="6" Margin="18,0,18,0" CornerRadius="0,0,10,10" Background="{DynamicResource Stack1}"
                         Visibility="{Binding ShowStack1, Converter={StaticResource BoolVis}}" />
-                <Border Height="5" Margin="34,0,34,0" CornerRadius="0,0,8,8" Background="#FF1E1E21"
+                <Border Height="5" Margin="34,0,34,0" CornerRadius="0,0,8,8" Background="{DynamicResource Stack2}"
                         Visibility="{Binding ShowStack2, Converter={StaticResource BoolVis}}" />
             </StackPanel>
         </DataTemplate>
@@ -189,21 +198,95 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Uma linha do painel do relógio (notificação do histórico) -->
+        <!-- Botão redondo branco de tocar/pausar (aba Mídia) -->
+        <Style x:Key="MediaPlayBtn" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="Black" />
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Bg" Width="52" Height="52" Fill="White" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="#FFE5E5EA" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Fill" Value="#FFC7C7CC" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Botão "3 ˅" que abre/fecha o grupo de um app -->
+        <Style x:Key="GroupToggle" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="#FFC7C7CC" />
+            <Setter Property="Background" Value="#FF2C2C2E" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9" Height="20" Padding="7,0,6,0">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FF3A3A3C" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Uma linha do painel do relógio: a mais recente de um app (com a pilha atrás) ou uma do grupo aberto -->
         <DataTemplate x:Key="InboxRowTemplate">
-            <Border x:Name="Row" Height="58" Margin="0,0,0,4" CornerRadius="14" Padding="10,8" Cursor="Hand"
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="0,0,0,5" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                <Setter Property="Margin" Value="16,0,0,5" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <!-- "pilha": outras notificações do mesmo app por baixo da mais recente -->
+                <Border Margin="14,0,14,0" Height="8" VerticalAlignment="Bottom" CornerRadius="0,0,11,11" Background="{DynamicResource Stack1}"
+                        Visibility="{Binding ShowStack, Converter={StaticResource BoolVis}}" />
+            <Border x:Name="Row" Height="{Binding RowHeight}" VerticalAlignment="Top" CornerRadius="14" Padding="10,8" Cursor="Hand"
                     Tag="{Binding}" MouseLeftButtonUp="InboxRow_Click">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="Background" Value="#FF161618" />
+                        <Setter Property="Background" Value="{DynamicResource RowFill}" />
+                        <Setter Property="Margin" Value="0" />
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowStack}" Value="True">
+                                <Setter Property="Margin" Value="0,0,0,8" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource ChildFill}" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#FF242427" />
+                                <Setter Property="Background" Value="{DynamicResource RowHover}" />
                             </Trigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <Grid>
+                <Grid DataContext="{Binding Entry}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -242,7 +325,7 @@
                                         <Style TargetType="Run">
                                             <Setter Property="Foreground" Value="#FFB8B8BE" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Unread}" Value="True">
+                                                <DataTrigger Binding="{Binding Tag.Unread, ElementName=Row}" Value="True">
                                                     <Setter Property="Foreground" Value="White" />
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -259,15 +342,28 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <!-- bolinha azul (não lida) ou x ao passar o mouse -->
-                    <Grid Grid.Column="2" Width="22" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <Ellipse Width="8" Height="8" Fill="#FF0A84FF"
-                                 Visibility="{Binding Unread, Converter={StaticResource BoolVis}}" />
-                        <Button Style="{StaticResource CloseButton}" Width="20" Height="20" Tag="{Binding}"
-                                Click="InboxRemove_Click" ToolTip="Apagar" />
-                    </Grid>
+                    <!-- total do grupo (abre/fecha), bolinha azul (não lida) ou x ao passar o mouse -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GroupToggle}" Tag="{Binding Tag, ElementName=Row}" Click="InboxToggle_Click"
+                                ToolTip="{Binding Tag.ToggleTip, ElementName=Row}" Margin="0,0,6,0"
+                                Visibility="{Binding Tag.HasMore, ElementName=Row, Converter={StaticResource BoolVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Tag.CountText, ElementName=Row}" FontSize="11" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Tag.Chevron, ElementName=Row}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                           FontSize="8" Margin="5,1,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Grid Width="22">
+                            <Ellipse Width="8" Height="8" Fill="#FF0A84FF"
+                                     Visibility="{Binding Tag.Unread, ElementName=Row, Converter={StaticResource BoolVis}}" />
+                            <Button Style="{StaticResource CloseButton}" Width="20" Height="20" Tag="{Binding Tag, ElementName=Row}"
+                                    Click="InboxRemove_Click" ToolTip="{Binding Tag.RemoveTip, ElementName=Row}" />
+                        </Grid>
+                    </StackPanel>
                 </Grid>
             </Border>
+            </Grid>
         </DataTemplate>
     </Window.Resources>
 
@@ -334,6 +430,33 @@
                       Background="Transparent" Cursor="Hand" IsHitTestVisible="False"
                       MouseLeftButtonUp="ClockPanel_MouseLeftButtonUp">
                     <StackPanel x:Name="ClockContent" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <!-- tocando agora (capa + equalizador): abre a aba Mídia. Só aparece com algo tocando/pausado -->
+                        <Border x:Name="ClockMedia" Tag="midia" Style="{StaticResource ClockPart}" Margin="0,0,2,0" Padding="5,3,8,3"
+                                Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                    <Border CornerRadius="5" Background="#FF2C2C2E">
+                                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                                   Foreground="#FFA8A8AE" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border x:Name="ClockCover" CornerRadius="5" />
+                                </Grid>
+                                <StackPanel x:Name="ClockEq" Orientation="Horizontal" Height="12" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <Rectangle Width="2.5" Height="12" RadiusX="1.25" RadiusY="1.25" Fill="#FF30D158" RenderTransformOrigin="0.5,1">
+                                        <Rectangle.RenderTransform><ScaleTransform ScaleY="0.3" /></Rectangle.RenderTransform>
+                                    </Rectangle>
+                                    <Rectangle Width="2.5" Height="12" RadiusX="1.25" RadiusY="1.25" Fill="#FF30D158" Margin="2,0,0,0" RenderTransformOrigin="0.5,1">
+                                        <Rectangle.RenderTransform><ScaleTransform ScaleY="0.3" /></Rectangle.RenderTransform>
+                                    </Rectangle>
+                                    <Rectangle Width="2.5" Height="12" RadiusX="1.25" RadiusY="1.25" Fill="#FF30D158" Margin="2,0,0,0" RenderTransformOrigin="0.5,1">
+                                        <Rectangle.RenderTransform><ScaleTransform ScaleY="0.3" /></Rectangle.RenderTransform>
+                                    </Rectangle>
+                                    <Rectangle Width="2.5" Height="12" RadiusX="1.25" RadiusY="1.25" Fill="#FF30D158" Margin="2,0,0,0" RenderTransformOrigin="0.5,1">
+                                        <Rectangle.RenderTransform><ScaleTransform ScaleY="0.3" /></Rectangle.RenderTransform>
+                                    </Rectangle>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                         <!-- data + hora: abre o calendário -->
                         <Border Tag="calendario" Style="{StaticResource ClockPart}" ToolTip="Calendário">
                             <StackPanel Orientation="Horizontal">
@@ -372,6 +495,14 @@
                         <!-- abas na mesma ordem do relógio: data/hora à esquerda, sininho à direita -->
                         <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" CornerRadius="11" Padding="3">
                             <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="TabMedia" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
+                                             Margin="0,0,2,0" Visibility="Collapsed" Checked="Tab_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
+                                                   VerticalAlignment="Center" Margin="0,1,7,0" />
+                                        <TextBlock Text="Mídia" FontSize="13" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </RadioButton>
                                 <RadioButton x:Name="TabCal" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
                                              MinWidth="132" Checked="Tab_Checked">
                                     <StackPanel Orientation="Horizontal">
@@ -401,6 +532,58 @@
                                     Content="&#xE713;" ToolTip="Configurações" Click="InboxSettings_Click" />
                             <Button Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="13" Background="Transparent"
                                     Margin="4,0,0,0" Content="&#xE70E;" ToolTip="Fechar" Click="InboxClose_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- aba Mídia: capa, título/artista, progresso e controles -->
+                    <Grid x:Name="MediaPane" Grid.Row="1" Margin="8,10,8,0" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Width="112" Height="112">
+                            <Border CornerRadius="16" Background="#FF2C2C2E">
+                                <TextBlock Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="40"
+                                           Foreground="#FF6E6E73" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Border x:Name="MediaCover" CornerRadius="16" BorderBrush="#1FFFFFFF" BorderThickness="1" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="MediaApp" Foreground="#FF8E8E93" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="MediaTitle" Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="0,3,0,0"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="46" LineHeight="22"
+                                       LineStackingStrategy="BlockLineHeight" />
+                            <TextBlock x:Name="MediaArtist" Foreground="#FFB8B8BE" FontSize="13.5" Margin="0,3,0,0"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <!-- progresso -->
+                        <Grid x:Name="MediaTimeline" Grid.Row="1" Grid.ColumnSpan="2" Margin="2,18,2,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border x:Name="MediaTrack" Height="4" CornerRadius="2" Background="#33FFFFFF">
+                                <Border x:Name="MediaFill" HorizontalAlignment="Left" CornerRadius="2" Background="White" Width="0" />
+                            </Border>
+                            <TextBlock x:Name="MediaPos" Grid.Row="1" Foreground="#FF8E8E93" FontSize="11.5" Margin="0,6,0,0" />
+                            <TextBlock x:Name="MediaDur" Grid.Row="1" Foreground="#FF8E8E93" FontSize="11.5" Margin="0,6,0,0"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+
+                        <!-- controles -->
+                        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                            <Button x:Name="MediaPrev" Style="{StaticResource IconBtn}" Width="44" Height="44" FontSize="17" Background="Transparent"
+                                    Content="&#xE892;" ToolTip="Anterior" Click="MediaPrev_Click" />
+                            <Button x:Name="MediaPlay" Style="{StaticResource MediaPlayBtn}" Margin="18,0,18,0"
+                                    Content="&#xE768;" ToolTip="Tocar / pausar" Click="MediaPlay_Click" />
+                            <Button x:Name="MediaNext" Style="{StaticResource IconBtn}" Width="44" Height="44" FontSize="17" Background="Transparent"
+                                    Content="&#xE893;" ToolTip="Próxima" Click="MediaNext_Click" />
                         </StackPanel>
                     </Grid>
 
@@ -446,8 +629,6 @@
                                         Content="&#xE73E;" ToolTip="Marcar todas como lidas" Click="InboxReadAll_Click" />
                                 <Button x:Name="InboxDeleteAll" Style="{StaticResource IconBtn}" Width="28" Height="28" FontSize="12.5"
                                         Margin="6,0,0,0" Content="&#xE74D;" ToolTip="Apagar todas" Click="InboxDeleteAll_Click" />
-                                <Button Style="{StaticResource IconBtn}" Width="28" Height="28" FontSize="12.5"
-                                        Margin="6,0,0,0" Content="&#xE81C;" ToolTip="Abrir o histórico completo" Click="InboxHistory_Click" />
                             </StackPanel>
                         </Grid>
                     <Grid Grid.Row="1" Margin="0,10,0,0">

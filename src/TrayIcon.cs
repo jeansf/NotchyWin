@@ -32,7 +32,7 @@ namespace NotchyWin
 
             menu.Items.Add(new WinForms.ToolStripMenuItem("Notchy para Windows  v" + Updater.CurrentText) { Enabled = false });
             menu.Items.Add(new WinForms.ToolStripSeparator());
-            var history = new WinForms.ToolStripMenuItem("Histórico…", null, (_, _) => _app.OpenHistory());
+            var history = new WinForms.ToolStripMenuItem("Notificações", null, (_, _) => _app.OpenHistory());
             history.Font = new Drawing.Font(menu.Font, Drawing.FontStyle.Bold);
             menu.Items.Add(history);
             menu.Items.Add("Mostrar não lidas", null, (_, _) => _app.ShowRecent());
@@ -64,7 +64,7 @@ namespace NotchyWin
                 ContextMenuStrip = menu,
                 Visible = true
             };
-            // Um clique = mostra as últimas na ilha; dois cliques = abre o histórico.
+            // Um clique = mostra as não lidas na ilha; dois cliques = abre o painel de notificações.
             // O clique simples espera o tempo de duplo clique do Windows para não disparar os dois.
             _singleClick = new WinForms.Timer { Interval = WinForms.SystemInformation.DoubleClickTime };
             _singleClick.Tick += (_, _) =>
