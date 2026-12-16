@@ -15,7 +15,7 @@ namespace NotchyWin
         {
             "duracaoSegundos: quanto tempo a notificação fica na tela (2 a 30).",
             "estilo: \"ilha\" (flutuante, tipo Dynamic Island) ou \"notch\" (colado na borda de cima).",
-            "aparencia: \"solido\" (preto) ou \"vidro\" (translúcido, igual ao DockWin).",
+            "aparencia: \"vidro\" (padrão; translúcido, igual ao DockWin) ou \"solido\" (preto).",
             "monitor: \"ativo\" (monitor da janela em foco, ex.: o do jogo) ou \"principal\".",
             "modoCompacto: \"telaCheia\" (só uma pílula discreta em jogos/vídeos em tela cheia), \"sempre\" ou \"nunca\". Passe o mouse para expandir.",
             "supressao: \"naoPerturbe\" (recomendado: ligue o Não incomodar do Windows) ou \"remover\" (apaga a notificação nativa assim que chega; o banner do Windows pode piscar por um instante e ela some da central).",
@@ -35,7 +35,7 @@ namespace NotchyWin
         [JsonPropertyName("_ajuda")] public string[] Ajuda { get; set; } = HelpText;
         [JsonPropertyName("duracaoSegundos")] public double DuracaoSegundos { get; set; } = 5;
         [JsonPropertyName("estilo")] public string Estilo { get; set; } = "ilha";
-        [JsonPropertyName("aparencia")] public string Aparencia { get; set; } = "solido";
+        [JsonPropertyName("aparencia")] public string Aparencia { get; set; } = "vidro";
         [JsonPropertyName("monitor")] public string Monitor { get; set; } = "ativo";
         [JsonPropertyName("modoCompacto")] public string ModoCompacto { get; set; } = "telaCheia";
         [JsonPropertyName("supressao")] public string Supressao { get; set; } = "naoPerturbe";
@@ -127,7 +127,7 @@ namespace NotchyWin
             IntervaloLeituraMs = Math.Clamp(IntervaloLeituraMs, 150, 2000);
             MaxAppsVisiveis = Math.Clamp(MaxAppsVisiveis, 1, 6);
             Estilo = Pick(Estilo, "ilha", "ilha", "notch");
-            Aparencia = Pick(Aparencia, "solido", "solido", "vidro");
+            Aparencia = Pick(Aparencia, "vidro", "solido", "vidro");
             Monitor = Pick(Monitor, "ativo", "ativo", "principal");
             ModoCompacto = Pick(ModoCompacto, "telaCheia", "telaCheia", "sempre", "nunca");
             Supressao = Pick(Supressao, "naoPerturbe", "naoPerturbe", "remover");

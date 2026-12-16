@@ -23,6 +23,9 @@ namespace NotchyWin
         {
             Directory.CreateDirectory(outFolder);
             var now = DateTimeOffset.Now;
+            // prints principais no fundo sólido (fundo do print é transparente); os vidro-*.png vêm depois, sobre um papel de parede
+            App.Settings.Aparencia = "solido";
+            island.ApplySettings();
 
             var msg = Icon("#FF30D158", "#FF1E9E44", "\uE8BD");
             var mail = Icon("#FF0A84FF", "#FF0060DF", "\uE715");

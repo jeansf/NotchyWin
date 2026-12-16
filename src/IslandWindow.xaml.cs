@@ -1213,8 +1213,11 @@ namespace NotchyWin
 
         void UpdateClipTab()
         {
-            TabClip.Visibility = HasClip ? Visibility.Visible : Visibility.Collapsed;
+            var vis = HasClip ? Visibility.Visible : Visibility.Collapsed;
+            bool changed = ClockClip.Visibility != vis;
+            TabClip.Visibility = ClockClip.Visibility = vis;
             UpdateTabLabels();
+            if (changed && _resting && !_inbox) EnterRest(); // a pílula muda de largura
             if (_inbox && _tab == "areatransferencia" && !HasClip) SelectTab("notificacoes");
         }
 

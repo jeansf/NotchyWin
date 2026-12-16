@@ -114,7 +114,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 |---|---|---|
 | `duracaoSegundos` | 5 | 2 a 30 |
 | `estilo` | `ilha` | `ilha` (flutuante) ou `notch` (colado na borda de cima) |
-| `aparencia` | `solido` | `solido` (preto) ou `vidro` (translúcido, igual ao DockWin) |
+| `aparencia` | `vidro` | `vidro` (translúcido, igual ao DockWin) ou `solido` (preto) |
 | `monitor` | `ativo` | `ativo` (onde está a janela em foco) ou `principal` |
 | `modoCompacto` | `telaCheia` | `telaCheia`, `sempre` ou `nunca` |
 | `supressao` | `naoPerturbe` | `naoPerturbe` ou `remover` (veja abaixo) |

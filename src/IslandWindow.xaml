@@ -520,10 +520,16 @@
                                 </Border>
                             </StackPanel>
                         </Border>
+                        <!-- área de transferência (opção areaTransferencia): abre a aba Copiados -->
+                        <Border x:Name="ClockClip" Tag="areatransferencia" Style="{StaticResource ClockPart}" Margin="2,0,0,0"
+                                ToolTip="Área de transferência" Visibility="Collapsed">
+                            <TextBlock Text="&#xE77F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="#FF8E8E93" VerticalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </Grid>
 
-                <!-- Painel do relógio: abas Notificações / Calendário -->
+                <!-- Painel do relógio: abas Mídia / Calendário / Notificações / Copiados -->
                 <Grid x:Name="InboxPanel" Width="410" HorizontalAlignment="Center" VerticalAlignment="Top"
                       Margin="0,8,0,0" Opacity="0" IsHitTestVisible="False">
                     <Grid.RowDefinitions>
