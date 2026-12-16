@@ -124,7 +124,20 @@ namespace NotchyWin
                         Later(1.3, () =>
                         {
                             TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "relogio.png"));
-                            CaptureGlass(app, island, recent, outFolder);
+                            // painel com as notificações pausadas (botão de pausa aceso)
+                            App.Paused = true;
+                            island.OpenInbox("notificacoes");
+                            Later(1.3, () =>
+                            {
+                                TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "pausado.png"));
+                                island.CloseInbox();
+                                Later(1.3, () =>
+                                {
+                                    TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "pausado-relogio.png"));
+                                    App.Paused = false;
+                                    CaptureGlass(app, island, recent, outFolder);
+                                });
+                            });
                         });
                     });
                     });

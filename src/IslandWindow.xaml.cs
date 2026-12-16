@@ -73,7 +73,9 @@ namespace NotchyWin
             _clock.Tick += (_, _) => OnClockTick();
             _inboxWatch.Tick += (_, _) => OnInboxWatch();
             _confirmTimer.Tick += (_, _) => CancelConfirm();
+            App.PausedChanged += OnPausedChanged; // bandeja, painel e DockWin mexem na mesma pausa
             ApplySettings();
+            UpdatePauseUi();
         }
 
         /// <summary>Liga o relógio/painel ao histórico (o modo --captura não chama, então fica sem relógio).</summary>
@@ -113,6 +115,7 @@ namespace NotchyWin
             _pendingCheck.Stop();
             Native.Unhook(_foregroundHook);
             _foregroundHook = IntPtr.Zero;
+            App.PausedChanged -= OnPausedChanged;
             base.OnClosed(e);
         }
 
@@ -796,6 +799,10 @@ namespace NotchyWin
             ClockBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
             ClockCount.Text = unread > 99 ? "99+" : unread.ToString();
             ClockBell.Foreground = unread > 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+            // pausado: o sininho vira uma lua laranja ("não incomodar"), para lembrar que nada vai aparecer
+            ClockBell.Text = App.Paused ? "" : "";
+            if (App.Paused) ClockBell.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
+            ClockNotifPart.ToolTip = App.Paused ? "Notificações (pausadas)" : "Notificações";
             TabBadge.Visibility = ClockBadge.Visibility;
             TabBadgeText.Text = ClockCount.Text;
 
@@ -1053,7 +1060,9 @@ namespace NotchyWin
                 : total == 0 ? "Nada por aqui"
                 : unread == 0 ? (total == 1 ? "1 notificação · tudo lido" : $"{total} notificações · tudo lido")
                 : unread == 1 ? "1 não lida" : $"{unread} não lidas";
-            InboxSub.Foreground = new SolidColorBrush(_confirmDelete ? Color.FromRgb(0xFF, 0x6B, 0x6B) : Color.FromRgb(0x8E, 0x8E, 0x93));
+            if (App.Paused && !_confirmDelete) InboxSub.Text = "Pausado · " + InboxSub.Text;
+            InboxSub.Foreground = new SolidColorBrush(_confirmDelete ? Color.FromRgb(0xFF, 0x6B, 0x6B)
+                : App.Paused ? Color.FromRgb(0xFF, 0x9F, 0x0A) : Color.FromRgb(0x8E, 0x8E, 0x93));
             InboxReadAll.IsEnabled = unread > 0;
             InboxDeleteAll.IsEnabled = total > 0;
             InboxEmpty.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1100,6 +1109,7 @@ namespace NotchyWin
             TabCal.IsChecked = tab == "calendario";
             _selectingTab = false;
 
+            UpdateTabLabels();
             bool cal = tab == "calendario", media = tab == "midia", notif = tab == "notificacoes";
             NotifPane.Visibility = notif ? Visibility.Visible : Visibility.Collapsed;
             CalendarPane.Visibility = cal ? Visibility.Visible : Visibility.Collapsed;
@@ -1113,6 +1123,22 @@ namespace NotchyWin
             if (cal) Reveal(CalendarPane, 60, fromY: -6, fromBlur: 8, fade: true);
             else if (media) Reveal(MediaPane, 60, fromY: -6, fromBlur: 10, fade: true);
             else RevealInboxRows();
+        }
+
+        /// <summary>
+        /// Com 3 abas (há mídia) não cabe tudo ao lado de pausar/configurações/fechar: as abas não
+        /// selecionadas ficam só com o ícone. Com 2, as duas têm texto e a mesma largura.
+        /// </summary>
+        void UpdateTabLabels()
+        {
+            bool three = TabMedia.Visibility == Visibility.Visible;
+            TabCal.MinWidth = TabNotif.MinWidth = three ? 0 : 132;
+            TabMediaText.Visibility = !three || _tab == "midia" ? Visibility.Visible : Visibility.Collapsed;
+            TabCalText.Visibility = !three || _tab == "calendario" ? Visibility.Visible : Visibility.Collapsed;
+            TabNotifText.Visibility = !three || _tab == "notificacoes" ? Visibility.Visible : Visibility.Collapsed;
+            TabMedia.ToolTip = three && _tab != "midia" ? "Mídia" : null;
+            TabCal.ToolTip = three && _tab != "calendario" ? "Calendário" : null;
+            TabNotif.ToolTip = three && _tab != "notificacoes" ? "Notificações" : null;
         }
 
         void Tab_Checked(object sender, RoutedEventArgs e)
@@ -1150,9 +1176,8 @@ namespace NotchyWin
             ClockCover.Background = has && state!.Cover != null ? new ImageBrush(state.Cover) { Stretch = Stretch.UniformToFill } : null;
             SetEqualizer(has && state!.IsPlaying);
 
-            // com 3 abas elas ficam no tamanho do texto para caber
             TabMedia.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-            TabCal.MinWidth = TabNotif.MinWidth = has ? 0 : 132;
+            UpdateTabLabels();
 
             if (_inbox)
             {
@@ -1453,6 +1478,38 @@ namespace NotchyWin
             if (!_expanded.Remove(key)) _expanded.Add(key);
             RebuildInboxRows();
             ResizeInbox();
+        }
+
+        /// <summary>Mesmo "Pausar notificações" do menu da bandeja (e do DockWin): guarda no histórico, mas não mostra.</summary>
+        void InboxPause_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            App.Paused = !App.Paused;
+        }
+
+        void OnPausedChanged() => Dispatcher.BeginInvoke(new Action(UpdatePauseUi));
+
+        /// <summary>Botão do painel, texto do resumo e o sininho da pílula acompanham a pausa.</summary>
+        void UpdatePauseUi()
+        {
+            if (_closed) return;
+            bool paused = App.Paused;
+            // lua = "não incomodar" (o ícone de pausa já é da música, na aba Mídia)
+            InboxPause.Content = "";
+            InboxPause.ToolTip = paused ? "Retomar notificações" : "Pausar notificações";
+            if (paused)
+            {
+                InboxPause.Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0x9F, 0x0A));
+                InboxPause.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
+            }
+            else
+            {
+                InboxPause.Background = Brushes.Transparent;
+                InboxPause.ClearValue(ForegroundProperty);
+            }
+            UpdateClockText();
+            UpdateInboxHeader();
+            if (_resting) EnterRest(); // a largura da pílula pode mudar
         }
 
         void InboxSettings_Click(object sender, RoutedEventArgs e)

@@ -466,7 +466,7 @@
                             </StackPanel>
                         </Border>
                         <!-- sininho: abre as notificações -->
-                        <Border Tag="notificacoes" Style="{StaticResource ClockPart}" Margin="2,0,0,0" ToolTip="Notificações">
+                        <Border x:Name="ClockNotifPart" Tag="notificacoes" Style="{StaticResource ClockPart}" Margin="2,0,0,0" ToolTip="Notificações">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="ClockBell" Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13.5"
                                            Foreground="#FF8E8E93" VerticalAlignment="Center" />
@@ -499,24 +499,24 @@
                                              Margin="0,0,2,0" Visibility="Collapsed" Checked="Tab_Checked">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
-                                                   VerticalAlignment="Center" Margin="0,1,7,0" />
-                                        <TextBlock Text="Mídia" FontSize="13" VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center" Margin="0,1,0,0" />
+                                        <TextBlock x:Name="TabMediaText" Text="Mídia" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="TabCal" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
                                              MinWidth="132" Checked="Tab_Checked">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE787;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
-                                                   VerticalAlignment="Center" Margin="0,1,7,0" />
-                                        <TextBlock Text="Calendário" FontSize="13" VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center" Margin="0,1,0,0" />
+                                        <TextBlock x:Name="TabCalText" Text="Calendário" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="TabNotif" Style="{StaticResource Segment}" GroupName="abaPainel" Focusable="False"
                                              MinWidth="132" Margin="2,0,0,0" Checked="Tab_Checked">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12.5"
-                                                   VerticalAlignment="Center" Margin="0,1,7,0" />
-                                        <TextBlock Text="Notificações" FontSize="13" VerticalAlignment="Center" />
+                                                   VerticalAlignment="Center" Margin="0,1,0,0" />
+                                        <TextBlock x:Name="TabNotifText" Text="Notificações" FontSize="13" VerticalAlignment="Center" Margin="7,0,0,0" />
                                         <Border x:Name="TabBadge" Margin="7,0,0,0" CornerRadius="7" Height="15" MinWidth="15" Padding="4,0"
                                                 Background="#FF0A84FF" VerticalAlignment="Center" Visibility="Collapsed">
                                             <TextBlock x:Name="TabBadgeText" Foreground="White" FontSize="9.5" FontWeight="SemiBold"
@@ -526,8 +526,11 @@
                                 </RadioButton>
                             </StackPanel>
                         </Border>
-                        <!-- o mesmo nas duas abas: configurações e fechar -->
+                        <!-- o mesmo em todas as abas: pausar, configurações e fechar -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="InboxPause" Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="13"
+                                    Background="Transparent" Margin="0,0,4,0" Content="&#xE708;" ToolTip="Pausar notificações"
+                                    Click="InboxPause_Click" />
                             <Button Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="14" Background="Transparent"
                                     Content="&#xE713;" ToolTip="Configurações" Click="InboxSettings_Click" />
                             <Button Style="{StaticResource IconBtn}" Width="32" Height="32" FontSize="13" Background="Transparent"

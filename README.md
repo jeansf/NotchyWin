@@ -78,6 +78,7 @@ Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a ú
 | Clicar na **capa** da música no relógio (aparece com algo tocando) | Abre o painel na aba **Mídia**: tocar/pausar, anterior, próxima e o progresso |
 | Clicar na **hora** (ou na **data**) do relógio | Abre o painel na aba **Calendário**: mês atual com hoje em destaque, setas para os outros meses e **Hoje** para voltar; clique num dia para ver a data por extenso |
 | Clicar no **sininho** do relógio | Abre o painel na aba **Notificações** (bolinha azul = não lida). No painel: ✓ marca todas como lidas, 🗑 apaga todas (clique duas vezes para confirmar), ⚙ abre as configurações, ˄ fecha. As do mesmo app ficam empilhadas: o número ao lado (ex.: **3 ˅**) abre o grupo e mostra as outras. Clicar numa notificação abre o app e marca como lida (na pilha fechada, todas do app); o **x** apaga (na pilha fechada, o grupo todo). O painel fecha sozinho quando você clica fora dele ou deixa o mouse longe por alguns segundos |
+| Botão 🌙 no topo do painel | **Pausa as notificações** (o mesmo *Pausar notificações* do menu da bandeja): elas continuam sendo guardadas, mas não aparecem nem tocam som. Pausado, o botão fica laranja e o sininho do relógio vira uma lua laranja; clique de novo para retomar |
 | Clique esquerdo no ícone da bandeja | Mostra na ilha as notificações ainda não lidas (as 8 mais recentes) |
 | **Dois cliques** no ícone da bandeja | Abre o painel de **Notificações** |
 
@@ -96,6 +97,8 @@ O Notchy guarda as últimas 1000 notificações e mostra todas no painel do rel�
 
 <p align="center">
   <img src="docs/grupo.png" alt="Painel com o grupo de mensagens de um app aberto" width="380">
+  &nbsp;
+  <img src="docs/pausado.png" alt="Painel com as notificações pausadas (botão da lua aceso)" width="380">
 </p>
 
 Com **Limpar a central do Windows** ligado (padrão), cada notificação é apagada da central do Windows alguns segundos depois de ser guardada no histórico, e ao abrir o Notchy traz para o histórico o que já estava na central.
