@@ -126,6 +126,15 @@
                                 <CheckBox x:Name="Midia" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
                             <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}" IsEnabled="{Binding IsChecked, ElementName=Relogio}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Área de transferência" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Guarda o que você copia (texto e imagens) numa aba do painel. Clique num item para copiar de novo. Senhas de gerenciadores que pedem sigilo não são guardadas." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="AreaTransferencia" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
                             <Grid Style="{StaticResource Row}">
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0">

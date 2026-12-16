@@ -23,6 +23,7 @@ namespace NotchyWin
             "som / somEmTelaCheia: toca um som ao chegar notificação. tipoSom: \"notchy\" (som próprio, suave) ou \"windows\". volumeSom: 0 a 100 (50 = volume original do som). arquivoSom: caminho de um .wav seu (opcional; tem prioridade).",
             "relogio: relógio pequeno sempre no topo; clique na data/hora para o calendário ou no sininho para as notificações (ler tudo, apagar tudo...). mostrarData: mostra a data ao lado da hora.",
             "midia: com algo tocando (Spotify, navegador...), a pílula mostra a capa e o painel ganha a aba Mídia com os controles.",
+            "areaTransferencia: guarda o que é copiado (texto e imagens, até 50 itens) na aba Área de transferência do painel; clique num item para copiar de novo. Desligado, o histórico é apagado.",
             "abrirAppAoClicar: clicar na notificação abre o app que a enviou.",
             "ignorarApps: apps que o Notchy deixa por conta do Windows. Ex.: [\"Teams\", \"Steam\"].",
             "maxAppsVisiveis: quantos apps diferentes aparecem empilhados ao mesmo tempo (1 a 6).",
@@ -46,6 +47,7 @@ namespace NotchyWin
         [JsonPropertyName("relogio")] public bool Relogio { get; set; } = true;
         [JsonPropertyName("mostrarData")] public bool MostrarData { get; set; } = false;
         [JsonPropertyName("midia")] public bool Midia { get; set; } = true;
+        [JsonPropertyName("areaTransferencia")] public bool AreaTransferencia { get; set; } = false;
         [JsonPropertyName("arquivoSom")] public string ArquivoSom { get; set; } = "";
         [JsonPropertyName("abrirAppAoClicar")] public bool AbrirAppAoClicar { get; set; } = true;
         [JsonPropertyName("ignorarApps")] public List<string> IgnorarApps { get; set; } = new List<string>();

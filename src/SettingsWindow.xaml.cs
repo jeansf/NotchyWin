@@ -31,6 +31,7 @@ namespace NotchyWin
             Relogio.IsChecked = s.Relogio;
             MostrarData.IsChecked = s.MostrarData;
             Midia.IsChecked = s.Midia;
+            AreaTransferencia.IsChecked = s.AreaTransferencia;
             VolumeSom.Value = s.VolumeSom;
             Escala.Value = s.Escala;
             MaxApps.Value = s.MaxAppsVisiveis;
@@ -55,6 +56,7 @@ namespace NotchyWin
             Relogio = Relogio.IsChecked == true,
             MostrarData = MostrarData.IsChecked == true,
             Midia = Midia.IsChecked == true,
+            AreaTransferencia = AreaTransferencia.IsChecked == true,
             VolumeSom = (int)Math.Round(VolumeSom.Value),
             Escala = Math.Round(Escala.Value, 2),
             MaxAppsVisiveis = (int)Math.Round(MaxApps.Value),

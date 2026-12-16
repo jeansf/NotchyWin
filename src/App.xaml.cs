@@ -36,6 +36,7 @@ namespace NotchyWin
         MediaWatcher? _media;
 
         internal NotificationHistory History { get; } = new NotificationHistory();
+        internal ClipboardHistory Clipboard { get; } = new ClipboardHistory();
 
         protected override async void OnStartup(StartupEventArgs e)
         {
@@ -76,6 +77,9 @@ namespace NotchyWin
             _media = new MediaWatcher(Dispatcher);
             _island.AttachMedia(_media);
             _ = _media.StartAsync(); // tocando agora (capa na pílula, aba Mídia)
+            Clipboard.Load();
+            _island.AttachClipboard(Clipboard); // aba Copiados (opção areaTransferencia)
+            if (Settings.AreaTransferencia) Clipboard.Start();
             _tray = new TrayIcon(this);
             _updater = new Updater(this);
             _updater.Start();
@@ -184,7 +188,14 @@ namespace NotchyWin
         public void SaveSettings(Settings settings)
         {
             settings.Save();
+            bool clipWas = Settings.AreaTransferencia;
             Settings = settings;
+            if (settings.AreaTransferencia) Clipboard.Start();
+            else
+            {
+                Clipboard.Stop();
+                if (clipWas) Clipboard.Clear(); // desligou: não guarda nada do que foi copiado
+            }
             _island?.ApplySettings();
             if (_watcher != null && _watcher.HasAccess())
             {
@@ -204,7 +215,12 @@ namespace NotchyWin
 
         protected override void OnExit(ExitEventArgs e)
         {
-            if (_ownsMutex) History.SaveNow();
+            if (_ownsMutex)
+            {
+                History.SaveNow();
+                Clipboard.Stop();
+                Clipboard.SaveNow();
+            }
             _link?.Dispose();
             _media?.Dispose();
             _tray?.Dispose();

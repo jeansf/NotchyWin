@@ -135,7 +135,21 @@ namespace NotchyWin
                                 {
                                     TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "pausado-relogio.png"));
                                     App.Paused = false;
-                                    CaptureGlass(app, island, recent, outFolder);
+                                    // aba Copiados (área de transferência) com textos e uma imagem de exemplo
+                                    App.Settings.AreaTransferencia = true;
+                                    app.Clipboard.AddText("Rua das Flores, 120 · Sala 4 — São Paulo, SP");
+                                    app.Clipboard.AddText("git clone git@github.com:exemplo/projeto.git");
+                                    app.Clipboard.AddImage(photo);
+                                    app.Clipboard.AddText("Oi Ana! As fotos ficaram lindas 😍\nMe manda as outras quando puder? Quero imprimir algumas para o álbum.");
+                                    app.Clipboard.AddText("https://exemplo.com.br/pedido/48213");
+                                    island.AttachClipboard(app.Clipboard);
+                                    island.OpenInbox("areatransferencia");
+                                    Later(1.3, () =>
+                                    {
+                                        TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "copiados.png"));
+                                        island.CloseInbox();
+                                        Later(0.8, () => CaptureGlass(app, island, recent, outFolder));
+                                    });
                                 });
                             });
                         });

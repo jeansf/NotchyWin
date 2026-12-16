@@ -20,6 +20,8 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 </p>
 <p align="center">
   <img src="docs/midia.png" alt="Aba Mídia com capa, progresso e controles" width="380">
+  &nbsp;
+  <img src="docs/copiados.png" alt="Aba Copiados com o histórico da área de transferência" width="380">
 </p>
 
 **Fundo de vidro** (opção *Fundo > Vidro*, o mesmo visual do DockWin):
@@ -37,6 +39,7 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 
 - **Dois fundos**: *Sólido* (o preto clássico do notch) ou *Vidro* (translúcido com borda clara, igual ao DockWin). Vale para o modo ilha e para o modo notch.
 - **Controle de mídia**: com algo tocando (Spotify, YouTube no navegador, player de vídeo...), o relógio mostra a capa e um equalizador animado. Clique nele para abrir a aba **Mídia**: capa grande, título, artista, progresso e os botões anterior / tocar-pausar / próxima.
+- **Área de transferência** (opcional, desligada por padrão): a aba **Copiados** guarda o que você copia com Ctrl+C, texto e imagens (até 50 itens, mais recente no topo), parecido com o Win+V do Windows. Clique num item para copiar de novo e é só colar. Conteúdo que gerenciadores de senha marcam como sigiloso não é guardado; ao desligar a opção, o histórico é apagado.
 - **Transição suave**: quando chega notificação, a pílula estica com efeito de mola e os cartões entram um depois do outro, saindo de um leve desfoque.
 
 - **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, agrupadas por app (a mais recente em destaque), com botões para marcar tudo como lido, apagar tudo e abrir as configurações. As duas abas ficam no topo do painel.
@@ -120,6 +123,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 | `relogio` | true | relógio pequeno no topo quando não há notificação (some em tela cheia); clique para abrir o painel |
 | `mostrarData` | false | mostra a data ao lado da hora (ex.: `ter 15 dez`) |
 | `midia` | true | com algo tocando, mostra a capa no relógio e a aba **Mídia** com os controles |
+| `areaTransferencia` | false | aba **Copiados** no painel com o histórico do que foi copiado (texto e imagens, até 50); desligar apaga o histórico |
 | `som` / `somEmTelaCheia` | true / false | toca um som quando chega notificação |
 | `tipoSom` | `notchy` | `notchy` (plim suave próprio) ou `windows` (som padrão do sistema) |
 | `volumeSom` | 50 | 0 a 100 (50 = volume original do som, 100 = o dobro, 0 = mudo) |

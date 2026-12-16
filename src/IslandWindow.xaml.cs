@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -123,6 +123,8 @@ namespace NotchyWin
             _closed = true;
             StopOutsideClickWatch();
             if (_history != null) _history.Changed -= OnHistoryChanged;
+            if (_clip != null) _clip.Changed -= OnClipChanged;
+            _clipNoteTimer.Stop();
             _clock.Stop();
             _inboxWatch.Stop();
             _confirmTimer.Stop();
@@ -178,6 +180,7 @@ namespace NotchyWin
             Shell.BorderThickness = notch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
             ApplyAppearance(s.Aparencia == "vidro");
             SetMedia(_mediaState); // opção "midia" pode ter mudado
+            if (_clip != null) UpdateClipTab(); // opção "areaTransferencia" também
             UpdateShape();
             UpdateClockText(); // liga/desliga a data
             if (_resting) { _resting = false; Hide(); } // reposiciona com a escala nova
@@ -990,7 +993,7 @@ namespace NotchyWin
             _expanded.Clear(); // abre sempre com os grupos fechados
             RebuildInboxRows();
             UpdateInboxHeader();
-            SelectTab(tab == "calendario" || tab == "midia" ? tab : "notificacoes");
+            SelectTab(tab == "calendario" || tab == "midia" || tab == "areatransferencia" ? tab : "notificacoes");
             InboxList.ApplyTemplate();
             (InboxList.Template.FindName("Scroll", InboxList) as System.Windows.Controls.ScrollViewer)?.ScrollToTop();
             _topmost.Start();
@@ -1098,6 +1101,13 @@ namespace NotchyWin
                 MediaPane.Measure(new Size(InboxPanel.Width - 16, double.PositiveInfinity));
                 h = 8 + 46 + 10 + MediaPane.DesiredSize.Height + 16;
             }
+            else if (_tab == "areatransferencia" && _clip != null)
+            {
+                double rowsH = _clip.Items.Sum(r => r.Footprint);
+                double listH = _clip.Items.Count == 0 ? 90 : Math.Min(rowsH, InboxMaxRows * InboxRowH);
+                ClipList.Height = listH;
+                h = InboxHeaderH + listH + 12;
+            }
             else
             {
                 double rowsH = _inboxRows.Sum(r => r.Footprint);
@@ -1118,26 +1128,37 @@ namespace NotchyWin
         void SelectTab(string tab)
         {
             if (tab == "midia" && !HasMedia) tab = "notificacoes";
+            if (tab == "areatransferencia" && !HasClip) tab = "notificacoes";
             _tab = tab;
             _selectingTab = true;
             TabMedia.IsChecked = tab == "midia";
             TabNotif.IsChecked = tab == "notificacoes";
             TabCal.IsChecked = tab == "calendario";
+            TabClip.IsChecked = tab == "areatransferencia";
             _selectingTab = false;
 
             UpdateTabLabels();
-            bool cal = tab == "calendario", media = tab == "midia", notif = tab == "notificacoes";
+            bool cal = tab == "calendario", media = tab == "midia", notif = tab == "notificacoes", clip = tab == "areatransferencia";
+            ClipPane.Visibility = clip ? Visibility.Visible : Visibility.Collapsed;
             NotifPane.Visibility = notif ? Visibility.Visible : Visibility.Collapsed;
             CalendarPane.Visibility = cal ? Visibility.Visible : Visibility.Collapsed;
             MediaPane.Visibility = media ? Visibility.Visible : Visibility.Collapsed;
             CancelConfirm();
             if (cal) BuildCalendar();
             else if (media) UpdateMediaPane();
+            else if (clip)
+            {
+                _clipNote = null;
+                UpdateClipHeader();
+                ClipList.ApplyTemplate();
+                (ClipList.Template.FindName("Scroll", ClipList) as System.Windows.Controls.ScrollViewer)?.ScrollToTop();
+            }
             else RebuildInboxRows();
             ResizeInbox();
             // conteúdo da aba entra em cascata enquanto o painel estica
             if (cal) Reveal(CalendarPane, 60, fromY: -6, fromBlur: 8, fade: true);
             else if (media) Reveal(MediaPane, 60, fromY: -6, fromBlur: 10, fade: true);
+            else if (clip) Reveal(ClipPane, 60, fromY: -6, fromBlur: 8, fade: true);
             else RevealInboxRows();
         }
 
@@ -1147,20 +1168,123 @@ namespace NotchyWin
         /// </summary>
         void UpdateTabLabels()
         {
-            bool three = TabMedia.Visibility == Visibility.Visible;
+            bool three = TabMedia.Visibility == Visibility.Visible || TabClip.Visibility == Visibility.Visible;
             TabCal.MinWidth = TabNotif.MinWidth = three ? 0 : 132;
             TabMediaText.Visibility = !three || _tab == "midia" ? Visibility.Visible : Visibility.Collapsed;
             TabCalText.Visibility = !three || _tab == "calendario" ? Visibility.Visible : Visibility.Collapsed;
             TabNotifText.Visibility = !three || _tab == "notificacoes" ? Visibility.Visible : Visibility.Collapsed;
+            TabClipText.Visibility = !three || _tab == "areatransferencia" ? Visibility.Visible : Visibility.Collapsed;
             TabMedia.ToolTip = three && _tab != "midia" ? "Mídia" : null;
             TabCal.ToolTip = three && _tab != "calendario" ? "Calendário" : null;
             TabNotif.ToolTip = three && _tab != "notificacoes" ? "Notificações" : null;
+            TabClip.ToolTip = _tab != "areatransferencia" ? "Área de transferência" : null;
         }
 
         void Tab_Checked(object sender, RoutedEventArgs e)
         {
             if (_selectingTab || !_inbox) return;
-            SelectTab(sender == TabCal ? "calendario" : sender == TabMedia ? "midia" : "notificacoes");
+            SelectTab(sender == TabCal ? "calendario" : sender == TabMedia ? "midia" : sender == TabClip ? "areatransferencia" : "notificacoes");
+        }
+
+        // ------------------------------------------------------------------ área de transferência
+
+        ClipboardHistory? _clip;
+        bool _clipConfirm;
+        string? _clipNote; // "Copiado" por um instante depois do clique
+        readonly DispatcherTimer _clipNoteTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(650) };
+
+        bool HasClip => _clip != null && App.Settings.AreaTransferencia;
+
+        /// <summary>Liga a aba Copiados ao histórico da área de transferência.</summary>
+        internal void AttachClipboard(ClipboardHistory clip)
+        {
+            _clip = clip;
+            ClipList.ItemsSource = clip.Items;
+            clip.Changed += OnClipChanged;
+            _clipNoteTimer.Tick += (_, _) =>
+            {
+                _clipNoteTimer.Stop();
+                _clipNote = null;
+                if (_inbox && _tab == "areatransferencia") CloseInbox(); // copiou: pronto para colar
+                UpdateClipHeader();
+            };
+            UpdateClipTab();
+        }
+
+        void UpdateClipTab()
+        {
+            TabClip.Visibility = HasClip ? Visibility.Visible : Visibility.Collapsed;
+            UpdateTabLabels();
+            if (_inbox && _tab == "areatransferencia" && !HasClip) SelectTab("notificacoes");
+        }
+
+        void OnClipChanged()
+        {
+            if (_closed || !_inbox || _tab != "areatransferencia") return;
+            UpdateClipHeader();
+            ResizeInbox();
+        }
+
+        void UpdateClipHeader()
+        {
+            if (_clip == null) return;
+            int n = _clip.Items.Count;
+            var gray = Color.FromRgb(0x8E, 0x8E, 0x93);
+            if (_clipConfirm)
+            {
+                ClipSub.Text = "Clique na lixeira de novo para apagar tudo";
+                ClipSub.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B));
+            }
+            else if (_clipNote != null)
+            {
+                ClipSub.Text = _clipNote;
+                ClipSub.Foreground = new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58));
+            }
+            else
+            {
+                ClipSub.Text = n == 0 ? "Área de transferência" : n == 1 ? "1 item · clique para copiar" : $"{n} itens · clique para copiar";
+                ClipSub.Foreground = new SolidColorBrush(gray);
+            }
+            ClipClear.IsEnabled = n > 0;
+            ClipEmpty.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void ClipRow_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (_clip == null || IsInsideButton(e.OriginalSource as DependencyObject)) return;
+            if ((sender as FrameworkElement)?.Tag is not ClipEntry entry) return;
+            CancelConfirm();
+            bool ok = _clip.CopyBack(entry);
+            _clipNote = ok ? "✓ Copiado. É só colar (Ctrl+V)" : "Não deu para copiar agora. Tente de novo.";
+            UpdateClipHeader();
+            (ClipList.Template.FindName("Scroll", ClipList) as System.Windows.Controls.ScrollViewer)?.ScrollToTop();
+            _clipNoteTimer.Stop();
+            _clipNoteTimer.Interval = TimeSpan.FromMilliseconds(ok ? 650 : 2000);
+            _clipNoteTimer.Start();
+        }
+
+        void ClipRemove_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if ((sender as FrameworkElement)?.Tag is ClipEntry entry) _clip?.Remove(entry);
+        }
+
+        void ClipClear_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (_clip == null) return;
+            if (!_clipConfirm)
+            {
+                CancelConfirm();
+                _clipConfirm = true;
+                ClipClear.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+                ClipClear.Foreground = Brushes.White;
+                UpdateClipHeader();
+                _confirmTimer.Start();
+                return;
+            }
+            CancelConfirm();
+            _clip.Clear();
         }
 
         // ------------------------------------------------------------------ mídia (tocando agora)
@@ -1413,6 +1537,13 @@ namespace NotchyWin
         void CancelConfirm()
         {
             _confirmTimer.Stop();
+            if (_clipConfirm)
+            {
+                _clipConfirm = false;
+                ClipClear.ClearValue(BackgroundProperty);
+                ClipClear.ClearValue(ForegroundProperty);
+                UpdateClipHeader();
+            }
             if (!_confirmDelete) return;
             _confirmDelete = false;
             InboxDeleteAll.ClearValue(BackgroundProperty);
