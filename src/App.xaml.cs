@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -57,7 +58,15 @@ namespace NotchyWin
             _mutex = new Mutex(true, "NotchyWin.SingleInstance", out _ownsMutex);
             if (!_ownsMutex)
             {
-                Shutdown(); // já está rodando
+                Shutdown(); // já está rodando (ao entrar no Windows, a tarefa agendada e a chave Run abrem duas cópias)
+                return;
+            }
+            // aberto pelo Windows ao entrar (tarefa agendada ou chave Run; ver AutoStart) com o "Iniciar com o
+            // Windows" desligado (no menu, nas Configurações ou no Gerenciador de Tarefas): não abre
+            bool auto = Array.Exists(e.Args, a => a.Equals(AutoStart.Arg, StringComparison.OrdinalIgnoreCase));
+            if (auto && (!AutoStart.IsEnabled() || AutoStart.DisabledByUser()))
+            {
+                Shutdown();
                 return;
             }
 
@@ -85,6 +94,10 @@ namespace NotchyWin
             _updater.Start();
             try { _link = new ExtensionLink(this); }
             catch (Exception ex) { Log.Error(ex); }
+            // regrava a chave Run (com --auto) e cria a tarefa agendada de quem ainda só tinha a chave do
+            // instalador; só na cópia instalada (o build de teste não toma o lugar dela); fora da thread da
+            // interface (Agendador por COM)
+            if (Updater.IsInstalledCopy && AutoStart.IsEnabled()) _ = Task.Run(() => AutoStart.Set(true));
             if (Array.Exists(e.Args, a => a.Equals("--historico", StringComparison.OrdinalIgnoreCase)))
                 _ = Dispatcher.BeginInvoke(new Action(OpenHistory), DispatcherPriority.Loaded);
 

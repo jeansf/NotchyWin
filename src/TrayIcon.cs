@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using Microsoft.Win32;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
@@ -9,9 +8,6 @@ namespace NotchyWin
     /// <summary>Ícone na bandeja do sistema com o menu do Notchy.</summary>
     internal sealed class TrayIcon : IDisposable
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunName = "NotchyWin";
-
         readonly App _app;
         readonly WinForms.NotifyIcon _icon;
         readonly WinForms.ToolStripMenuItem _pause;
@@ -42,11 +38,11 @@ namespace NotchyWin
             _pause.Click += (_, _) => App.Paused = !App.Paused;
             menu.Items.Add(_pause);
 
-            _startup = new WinForms.ToolStripMenuItem("Iniciar com o Windows") { Checked = IsStartupEnabled() };
+            _startup = new WinForms.ToolStripMenuItem("Iniciar com o Windows") { Checked = AutoStart.IsEnabled() };
             _startup.Click += (_, _) =>
             {
-                SetStartup(!IsStartupEnabled());
-                _startup.Checked = IsStartupEnabled();
+                AutoStart.Set(!AutoStart.IsEnabled());
+                _startup.Checked = AutoStart.IsEnabled();
             };
             menu.Items.Add(_startup);
 
@@ -117,28 +113,6 @@ namespace NotchyWin
             return Drawing.SystemIcons.Application;
         }
 
-        static bool IsStartupEnabled()
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKey, false);
-                return key?.GetValue(RunName) != null;
-            }
-            catch { return false; }
-        }
-
-        static void SetStartup(bool enable)
-        {
-            try
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKey, true) ?? Registry.CurrentUser.CreateSubKey(RunKey);
-                if (enable && Environment.ProcessPath != null)
-                    key.SetValue(RunName, "\"" + Environment.ProcessPath + "\"");
-                else
-                    key.DeleteValue(RunName, false);
-            }
-            catch (Exception ex) { Log.Error(ex); }
-        }
 
         public void Dispose()
         {

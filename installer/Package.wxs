@@ -2,6 +2,8 @@
   Instalador do Notchy para Windows (WiX Toolset 5).
   - Instala só para o usuário atual (sem pedir administrador) em %LocalAppData%\Programs\NotchyWin.
   - Atalho no menu Iniciar, inicia com o Windows, abre o app ao terminar.
+  - Iniciar com o Windows: a chave Run daqui (reserva) + a tarefa agendada "ao fazer logon" que o próprio app cria
+    (AutoStart.cs: roda logo na entrada). Desinstalar apaga a tarefa também.
   - Fecha o Notchy aberto antes de atualizar/desinstalar.
   - UpgradeCode NUNCA deve mudar: é o que faz uma versão nova substituir a antiga.
 -->
@@ -50,10 +52,11 @@
       </Component>
     </StandardDirectory>
 
-    <!-- Iniciar com o Windows (o mesmo valor que o menu da bandeja liga/desliga). Some ao desinstalar. -->
+    <!-- Iniciar com o Windows (o mesmo valor que o menu da bandeja liga/desliga). Some ao desinstalar.
+         "- -auto": aberto pelo Windows (a segunda cópia, da tarefa agendada, sai sozinha). -->
     <Component Id="RunAtStartup" Directory="INSTALLFOLDER" Guid="*">
       <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NotchyWin"
-                     Type="string" Value="&quot;[INSTALLFOLDER]NotchyWin.exe&quot;" KeyPath="yes" />
+                     Type="string" Value="&quot;[INSTALLFOLDER]NotchyWin.exe&quot; --auto" KeyPath="yes" />
     </Component>
 
     <!-- Fecha o Notchy em execução para poder trocar/remover o exe. -->
@@ -63,7 +66,15 @@
     <!-- Abre o Notchy no fim da instalação/atualização. -->
     <CustomAction Id="LaunchNotchy" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]NotchyWin.exe&quot;"
                   Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+
+    <!-- Desinstalar (não atualizar): apaga a tarefa agendada "NotchyWin (usuário)" que o app criou. Sem janela. -->
+    <SetProperty Id="RemoveLogonTask" Sequence="execute" Before="RemoveLogonTask"
+                 Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN &quot;NotchyWin ([LogonUser])&quot; /F" />
+    <CustomAction Id="RemoveLogonTask" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
     <InstallExecuteSequence>
+      <Custom Action="RemoveLogonTask" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="LaunchNotchy" After="InstallFinalize" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
 

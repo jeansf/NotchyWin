@@ -60,7 +60,7 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 3. **Desligue os banners do Windows:** *Configurações > Sistema > Notificações > Não incomodar* = **Ativado**.
    Em *Definir notificações prioritárias*, tire os apps da lista para nenhum deles furar o bloqueio.
    Assim o Windows deixa de mostrar o banner feio e manda tudo direto para a central em silêncio. O Notchy lê de lá e mostra a ilha (com som próprio, se você quiser).
-4. Pronto. Para não iniciar com o Windows, desmarque **Iniciar com o Windows** no menu do ícone da bandeja.
+4. Pronto. O Notchy abre logo ao entrar no Windows, sem esperar os outros apps da inicialização. Para não iniciar com o Windows, desmarque **Iniciar com o Windows** no menu do ícone da bandeja (desligar em Configurações › Aplicativos › Inicialização ou no Gerenciador de Tarefas também vale).
 
 ### Atualização automática
 
