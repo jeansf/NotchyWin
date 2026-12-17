@@ -143,7 +143,8 @@ namespace NotchyWin
                 Picture = picture,
                 PictureFile = pictureFile,
                 Avatar = avatar,
-                AvatarFile = avatarFile
+                AvatarFile = avatarFile,
+                Activation = media?.Activation
             };
             NotificationArrived?.Invoke(item);
         }

@@ -40,6 +40,10 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 - **Dois fundos**: *Sólido* (o preto clássico do notch) ou *Vidro* (translúcido com borda clara, igual ao DockWin). Vale para o modo ilha e para o modo notch.
 - **Controle de mídia**: com algo tocando (Spotify, YouTube no navegador, player de vídeo...), o relógio mostra a capa e um equalizador animado. Clique nele para abrir a aba **Mídia**: capa grande, título, artista, progresso e os botões anterior / tocar-pausar / próxima.
 - **Área de transferência** (opcional, desligada por padrão): a aba **Copiados** guarda o que você copia com Ctrl+C, texto e imagens (até 50 itens, mais recente no topo), parecido com o Win+V do Windows. Clique num item para copiar de novo e é só colar. Conteúdo que gerenciadores de senha marcam como sigiloso não é guardado; ao desligar a opção, o histórico é apagado.
+- **Ações das notificações**: quando o app permite, o clique faz o mesmo que na central (ex.: abre direto a conversa do WhatsApp) e os botões da notificação aparecem no cartão, com as mesmas cores da central (verde para confirmar, vermelho para recusar). Só aparecem os botões que o Notchy consegue executar de verdade; nos outros apps o clique abre o app, como antes.
+
+  <p align="center"><img src="docs/acoes.png" alt="Notificação com os botões Salvar e abrir, Salvar e Recusar" width="420"></p>
+
 - **Transição suave**: quando chega notificação, a pílula estica com efeito de mola e os cartões entram um depois do outro, saindo de um leve desfoque.
 
 - **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, agrupadas por app (a mais recente em destaque), com botões para marcar tudo como lido, apagar tudo e abrir as configurações. As duas abas ficam no topo do painel.
@@ -138,7 +142,7 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 ## Limitações (do próprio Windows)
 
 - **Jogos em tela cheia exclusiva** não deixam nenhuma janela ficar por cima (as notificações aparecem quando você sai do jogo). Use *Janela sem bordas* (borderless) no jogo. A maioria dos jogos atuais já usa esse modo.
-- Botões e o campo de resposta rápida das notificações não aparecem. Clicar abre o app, mas não a conversa específica.
+- **Clique e botões** só fazem o mesmo que na central quando o app oferece isso de um jeito que outro programa pode executar: endereços (`protocol`) ou um ativador de notificações registrado (como o WhatsApp, o Outlook e o Edge). Apps que só aceitam o clique vindo do próprio Windows continuam apenas abrindo o app, e nesses os botões não aparecem. O campo de **resposta rápida** (digitar a resposta na notificação) não é suportado.
 - As imagens são lidas do banco de notificações do próprio Windows. Se o app apagar o arquivo da imagem antes, ou a imagem vier de um endereço que não abre, a notificação aparece só com o texto.
 - Programas antigos que não usam o sistema de notificações do Windows (balões próprios) não são capturados.
 - Apps sem pacote não recebem o aviso instantâneo do Windows, então o Notchy confere a lista a cada 0,3 s (`intervaloLeituraMs`). O uso de CPU é desprezível.

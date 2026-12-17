@@ -100,6 +100,7 @@ namespace NotchyWin
     {
         public byte[]? PictureBytes, AvatarBytes;
         public string? PictureUrl, AvatarUrl;
+        public ToastActivation? Activation;
     }
 
     /// <summary>
@@ -140,10 +141,10 @@ namespace NotchyWin
                 }
                 if (doc == null) return null;
 
-                var (pictureSrc, avatarSrc) = FindImages(doc);
-                if (pictureSrc == null && avatarSrc == null) return null;
+                // o que o clique e os botões da notificação fazem (só o que dá para executar de verdade)
+                var media = new PendingMedia { Activation = ToastActivation.Parse(doc, aumid) };
 
-                var media = new PendingMedia();
+                var (pictureSrc, avatarSrc) = FindImages(doc);
                 if (pictureSrc != null)
                 {
                     if (IsRemote(pictureSrc)) media.PictureUrl = pictureSrc;
@@ -324,13 +325,13 @@ namespace NotchyWin
             catch { return path; }
         }
 
-        static string? PackageFamily(string aumid)
+        internal static string? PackageFamily(string aumid)
         {
             int bang = aumid.IndexOf('!');
             return bang > 0 ? aumid.Substring(0, bang) : null;
         }
 
-        static string? InstallPath(string pfn)
+        internal static string? InstallPath(string pfn)
         {
             lock (InstallPaths)
             {

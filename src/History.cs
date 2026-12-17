@@ -70,6 +70,8 @@ namespace NotchyWin
         [JsonPropertyName("quando")] public DateTimeOffset Time { get; set; }
         [JsonPropertyName("imagem")] public string PictureFile { get; set; } = "";
         [JsonPropertyName("avatar")] public string AvatarFile { get; set; } = "";
+        /// <summary>O que o clique faz (abrir a conversa certa etc.), quando a notificação trazia isso.</summary>
+        [JsonPropertyName("acao")] public ToastActivation? Activation { get; set; }
 
         ImageSource? _picture, _avatar;
         bool _pictureLoaded, _avatarLoaded;
@@ -253,6 +255,7 @@ namespace NotchyWin
                 Time = item.Time,
                 PictureFile = item.PictureFile,
                 AvatarFile = item.AvatarFile,
+                Activation = item.Activation,
                 Icon = _icons.Get(key) ?? item.Icon
             };
             entry.SetMedia(item.Picture, item.Avatar);

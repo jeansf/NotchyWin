@@ -732,7 +732,29 @@ namespace NotchyWin
         {
             if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
             if ((sender as FrameworkElement)?.Tag is not NotificationGroup g) return;
-            if (App.Settings.AbrirAppAoClicar) Native.OpenApp(g.AppId);
+            if (App.Settings.AbrirAppAoClicar) OpenNotification(g.AppId, g.Latest.Activation);
+            RaiseRead(new[] { g });
+            RemoveGroup(g);
+        }
+
+        /// <summary>
+        /// Clique numa notificação: faz o mesmo que a central faria (ex.: abre a conversa certa) quando a
+        /// notificação trazia isso de um jeito que dá para executar; senão, só abre o app.
+        /// </summary>
+        static void OpenNotification(string aumid, ToastActivation? activation)
+        {
+            if (aumid.Length == 0 || aumid == NotificationItem.InternalAppId) return;
+            if (!ToastActivator.Launch(aumid, activation)) Native.OpenApp(aumid);
+        }
+
+        /// <summary>Botão da notificação (Aceitar, Recusar, Marcar como lida...), igual ao da central.</summary>
+        void ToastButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if ((sender as FrameworkElement)?.Tag is not ToastButton b) return;
+            var g = _groups.FirstOrDefault(x => x.Latest.Activation?.Buttons.Contains(b) == true);
+            if (g == null) return;
+            if (b.Type != "dismiss") ToastActivator.Invoke(g.AppId, g.Latest.Activation!, b);
             RaiseRead(new[] { g });
             RemoveGroup(g);
         }
@@ -1683,7 +1705,7 @@ namespace NotchyWin
             _history.MarkReadEntries(row.Targets); // grupo fechado: lê todas daquele app
             if (App.Settings.AbrirAppAoClicar && entry.CanOpen)
             {
-                Native.OpenApp(entry.AppId);
+                OpenNotification(entry.AppId, entry.Activation);
                 CloseInbox();
             }
         }

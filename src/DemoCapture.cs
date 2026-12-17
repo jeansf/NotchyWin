@@ -151,7 +151,31 @@ namespace NotchyWin
                                     {
                                         TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "copiados.png"));
                                         island.CloseInbox();
-                                        Later(0.8, () => CaptureGlass(app, island, recent, outFolder));
+                                        // notificação com botões (como o compartilhamento por proximidade do Windows)
+                                        Later(0.8, () =>
+                                        {
+                                            island.Push(new NotificationItem
+                                            {
+                                                AppId = "demo.compartilhar", AppName = "Compartilhamento por proximidade",
+                                                Icon = Icon("#FF64D2FF", "#FF0A84FF", ""),
+                                                Title = "Ana Souza quer compartilhar um arquivo",
+                                                Body = "viagem-praia.jpg · 2,4 MB", Time = DateTimeOffset.Now,
+                                                Activation = new ToastActivation
+                                                {
+                                                    Buttons =
+                                                    {
+                                                        new ToastButton { Content = "Salvar e abrir", Type = "protocol", Style = "Success" },
+                                                        new ToastButton { Content = "Salvar", Type = "protocol" },
+                                                        new ToastButton { Content = "Recusar", Type = "protocol", Style = "Critical" }
+                                                    }
+                                                }
+                                            });
+                                            Later(1.6, () =>
+                                            {
+                                                TrySave(() => Render(island, island.Shell, pad: 10), Path.Combine(outFolder, "acoes.png"));
+                                                CaptureGlass(app, island, recent, outFolder);
+                                            });
+                                        });
                                     });
                                 });
                             });

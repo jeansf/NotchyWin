@@ -31,6 +31,11 @@ namespace NotchyWin
         public ImageSource? Avatar { get; init; }
         public string AvatarFile { get; init; } = "";
 
+        /// <summary>Clique e botões que a notificação tinha na central (só os que dá para executar).</summary>
+        public ToastActivation? Activation { get; init; }
+        public IReadOnlyList<ToastButton> Buttons => Activation?.Buttons ?? (IReadOnlyList<ToastButton>)Array.Empty<ToastButton>();
+        public bool HasButtons => Activation?.HasButtons == true;
+
         public bool HasPicture => Picture != null;
         public bool HasAvatar => Avatar != null;
 

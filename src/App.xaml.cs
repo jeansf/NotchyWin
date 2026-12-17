@@ -167,7 +167,15 @@ namespace NotchyWin
                     Picture = e.HasPicture ? e.Picture : null,
                     PictureFile = e.PictureFile,
                     Avatar = e.HasAvatar ? e.Avatar : null,
-                    AvatarFile = e.AvatarFile
+                    AvatarFile = e.AvatarFile,
+                    // o clique continua abrindo no lugar certo; os botões (aceitar, recusar...) já podem ter vencido
+                    Activation = e.Activation == null ? null : new ToastActivation
+                    {
+                        Launch = e.Activation.Launch,
+                        LaunchType = e.Activation.LaunchType,
+                        Activator = e.Activation.Activator,
+                        Inputs = e.Activation.Inputs
+                    }
                 })
                 .ToList();
             _island.ShowRecent(unread);

@@ -52,6 +52,46 @@
         </Style>
 
         <!-- Um app = um cartão (com pilha quando há várias notificações dele) -->
+        <!-- botão de ação da notificação: neutro, verde (Success) ou vermelho (Critical), como na central -->
+        <Style x:Key="ToastBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#1FFFFFFF" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="10" Background="{TemplateBinding Background}">
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                       TextTrimming="CharacterEllipsis" Margin="10,0"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.82" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSuccess}" Value="True">
+                    <Setter Property="Background" Value="#3330D158" />
+                    <Setter Property="Foreground" Value="#FF5FE07E" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                    <Setter Property="Background" Value="#33FF453A" />
+                    <Setter Property="Foreground" Value="#FFFF7A70" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate x:Key="GroupTemplate">
             <StackPanel Margin="0,0,0,4">
                 <Border x:Name="Card" CornerRadius="20" Padding="10" Cursor="Hand"
@@ -153,6 +193,22 @@
                                     <ImageBrush ImageSource="{Binding Latest.Picture}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
                                 </Border.Background>
                             </Border>
+
+                            <!-- Botões que a notificação tinha na central (Aceitar, Recusar...), só os que dá para executar -->
+                            <ItemsControl ItemsSource="{Binding Latest.Buttons}" Focusable="False" Margin="-3,9,-3,0"
+                                          Visibility="{Binding Latest.HasButtons, Converter={StaticResource BoolVis}}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ToastBtn}" Margin="3,0" Tag="{Binding}"
+                                                Content="{Binding Content}" ToolTip="{Binding Content}" Click="ToastButton_Click" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
                             <!-- Anteriores (aparecem ao passar o mouse) -->
                             <ItemsControl ItemsSource="{Binding Older}" Focusable="False"
