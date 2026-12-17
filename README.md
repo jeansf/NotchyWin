@@ -80,11 +80,13 @@ Uns 20 segundos depois de abrir, e depois a cada 6 horas, o Notchy consulta a ú
 |---|---|
 | Passar o mouse na ilha | Pausa o tempo e expande para mostrar as notificações anteriores de cada app |
 | Clicar num cartão | Abre o app que enviou e dispensa o cartão |
-| Botão **x** no cartão | Dispensa só aquele app |
+| Botão **✓** no cartão | Marca aquele app como lido e tira o cartão da ilha (apagar fica no painel) |
 | Botão direito na ilha | Dispensa tudo |
 | Clicar na **capa** da música no relógio (aparece com algo tocando) | Abre o painel na aba **Mídia**: tocar/pausar, anterior, próxima e o progresso |
 | Clicar na **hora** (ou na **data**) do relógio | Abre o painel na aba **Calendário**: mês atual com hoje em destaque, setas para os outros meses e **Hoje** para voltar; clique num dia para ver a data por extenso |
 | Clicar no **sininho** do relógio | Abre o painel na aba **Notificações** (bolinha azul = não lida). No painel: ✓ marca todas como lidas, 🗑 apaga todas (clique duas vezes para confirmar), ⚙ abre as configurações, ˄ fecha. As do mesmo app ficam empilhadas: o número ao lado (ex.: **3 ˅**) abre o grupo e mostra as outras. Clicar numa notificação abre o app e marca como lida (na pilha fechada, todas do app); o **x** apaga (na pilha fechada, o grupo todo). O painel fecha sozinho quando você clica fora dele ou deixa o mouse longe por alguns segundos |
+| Passar o mouse numa notificação do painel | Aparecem o **✓** (marca como lida sem abrir o app; com o grupo fechado, marca o grupo todo) e o **x** (apaga); a bolinha azul de não lida some enquanto o mouse está em cima. Clicar na notificação também marca como lida: no grupo fechado, todas daquele app |
+| Clicar no cartão de um app na ilha | Abre o app (ou a conversa certa) e marca como lidas todas daquele app até a mais recente |
 | Botão 🌙 na aba **Notificações** (ao lado de ✓ e 🗑) | **Pausa as notificações** (o mesmo *Pausar notificações* do menu da bandeja): elas continuam sendo guardadas, mas não aparecem nem tocam som. Pausado, o botão fica laranja e o sininho do relógio vira uma lua laranja; clique de novo para retomar |
 | Clique esquerdo no ícone da bandeja | Mostra na ilha as notificações ainda não lidas (as 8 mais recentes) |
 | **Dois cliques** no ícone da bandeja | Abre o painel de **Notificações** |

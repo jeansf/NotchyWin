@@ -46,6 +46,8 @@ namespace NotchyWin
         public string Chevron => Expanded ? "" : "";
         public string ToggleTip => Expanded ? "Recolher" : $"Ver as {Group.Count} de {Entry.AppName}";
         public string RemoveTip => Collapsed ? $"Apagar as {Group.Count}" : "Apagar";
+        public string ReadTip => Collapsed && Group.Count(e => !e.Read) > 1
+            ? $"Marcar as {Group.Count(e => !e.Read)} de {Entry.AppName} como lidas" : "Marcar como lida";
         public double RowHeight => IsChild ? 54 : 58;
         /// <summary>Altura ocupada na lista (linha + pilha + espaço), para dimensionar o painel.</summary>
         public double Footprint => RowHeight + (ShowStack ? 8 : 0) + 5;
@@ -324,6 +326,16 @@ namespace NotchyWin
                 any = true;
             }
             if (any) Touch();
+        }
+
+        /// <summary>
+        /// Clique num grupo (cartão de um app na ilha): marca como lidas todas daquele app até a
+        /// mais recente do grupo, inclusive as que chegaram antes e ficaram só no histórico.
+        /// </summary>
+        public void MarkGroupRead(string groupKey, DateTimeOffset upTo)
+        {
+            var limit = upTo.AddSeconds(2);
+            MarkReadEntries(Items.Where(e => !e.Read && e.GroupKey == groupKey && e.Time <= limit));
         }
 
         /// <summary>Apaga várias de uma vez (um grupo do painel).</summary>

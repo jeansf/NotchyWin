@@ -114,5 +114,7 @@ Central do Windows (`limparCentral`, padrão ligado): cada notificação nova é
 - 2026-12-16: ordem da pílula e das abas: Mídia · Calendário · Copiados · Notificações (o Copiados fica antes do sininho).
 - 2026-12-17: ações das notificações (`ToastActions.cs`): clique repete o `launch` do toast (ex.: abre a conversa certa no WhatsApp, que declara ativador COM) e botões executáveis aparecem no cartão da ilha. `--captura` gera `acoes.png`.
 - 2026-12-17: iniciar com o Windows mais cedo: tarefa agendada ao fazer logon além da chave `Run` (`AutoStart.cs`, `--auto`), como no DockWin. Testado: compila; cópia com `--auto` sai com o Notchy aberto; MSI (`Run` com `--auto`, apagar a tarefa ao desinstalar) conferido pelas tabelas. A tarefa nasce quando a cópia instalada (já atualizada) abrir; a entrada no Windows de verdade: só o dono pode testar.
+- 2026-12-17: marcar como lida: clique no cartão da ilha marca o grupo do app inteiro no histórico (`NotificationHistory.MarkGroupRead`, até a mais recente do grupo); no painel, ✓ ao passar o mouse (estilo `ReadButton`, `InboxMarkRead_Click`) marca a linha ou, com o grupo fechado, o grupo todo.
+- 2026-12-17: no cartão da ilha o x virou ✓ (`ReadButton`, mesmo `Dismiss_Click`: marca lida e tira da ilha; apagar só no painel); no painel a bolinha de não lida some com o mouse em cima da linha (o x ocupava o mesmo lugar).
 
 Ao fazer uma mudança relevante, acrescente uma linha neste histórico.

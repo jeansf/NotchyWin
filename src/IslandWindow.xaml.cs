@@ -734,6 +734,8 @@ namespace NotchyWin
             if ((sender as FrameworkElement)?.Tag is not NotificationGroup g) return;
             if (App.Settings.AbrirAppAoClicar) OpenNotification(g.AppId, g.Latest.Activation);
             RaiseRead(new[] { g });
+            // o cartão é o grupo do app: as anteriores dele (mesmo as que só estão no histórico) também ficam lidas
+            _history?.MarkGroupRead(g.Key, g.Latest.Time);
             RemoveGroup(g);
         }
 
@@ -1708,6 +1710,13 @@ namespace NotchyWin
                 OpenNotification(entry.AppId, entry.Activation);
                 CloseInbox();
             }
+        }
+
+        /// <summary>✓ da linha: só marca como lida (sem abrir o app). Grupo fechado = o grupo todo.</summary>
+        void InboxMarkRead_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if ((sender as FrameworkElement)?.Tag is InboxRow row) _history?.MarkReadEntries(row.Targets);
         }
 
         void InboxRemove_Click(object sender, RoutedEventArgs e)

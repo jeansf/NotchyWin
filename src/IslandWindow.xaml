@@ -51,6 +51,26 @@
             </Style.Triggers>
         </Style>
 
+        <!-- ✓ pequeno (marcar como lida), aparece ao passar o mouse na linha, como o x -->
+        <Style x:Key="ReadButton" TargetType="Button" BasedOn="{StaticResource CloseButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="10" Background="#30FFFFFF">
+                            <Path Data="M0,3.4 L2.6,6 L7.6,0.8" Stroke="#EEFFFFFF" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FF0A84FF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Um app = um cartão (com pilha quando há várias notificações dele) -->
         <!-- botão de ação da notificação: neutro, verde (Success) ou vermelho (Critical), como na central -->
         <Style x:Key="ToastBtn" TargetType="Button">
@@ -173,8 +193,9 @@
                                     <TextBlock Text="{Binding CountText}" Foreground="White" FontSize="10.5" FontWeight="SemiBold"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <Button Grid.Column="3" Margin="6,0,0,0" Style="{StaticResource CloseButton}"
-                                        Tag="{Binding}" Click="Dismiss_Click" ToolTip="Dispensar" />
+                                <!-- ✓ = marcar como lida e tirar da ilha (apagar fica no painel) -->
+                                <Button Grid.Column="3" Margin="6,0,0,0" Style="{StaticResource ReadButton}"
+                                        Tag="{Binding}" Click="Dismiss_Click" ToolTip="Marcar como lida" />
                             </Grid>
 
                             <TextBlock Text="{Binding Latest.Title}" Foreground="White" FontSize="14.5" FontWeight="SemiBold"
@@ -453,9 +474,26 @@
                                            FontSize="8" Margin="5,1,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
+                        <!-- ✓ ao passar o mouse: marca como lida esta (ou o grupo todo, se estiver fechado) -->
+                        <Button Style="{StaticResource ReadButton}" Width="20" Height="20" Margin="0,0,4,0"
+                                Tag="{Binding Tag, ElementName=Row}" Click="InboxMarkRead_Click"
+                                ToolTip="{Binding Tag.ReadTip, ElementName=Row}"
+                                Visibility="{Binding Tag.Unread, ElementName=Row, Converter={StaticResource BoolVis}}" />
                         <Grid Width="22">
+                            <!-- bolinha de não lida: some com o mouse em cima da linha, quando o x ocupa o lugar dela -->
                             <Ellipse Width="8" Height="8" Fill="#FF0A84FF"
-                                     Visibility="{Binding Tag.Unread, ElementName=Row, Converter={StaticResource BoolVis}}" />
+                                     Visibility="{Binding Tag.Unread, ElementName=Row, Converter={StaticResource BoolVis}}">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Opacity" Value="1" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=Row}" Value="True">
+                                                <Setter Property="Opacity" Value="0" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
                             <Button Style="{StaticResource CloseButton}" Width="20" Height="20" Tag="{Binding Tag, ElementName=Row}"
                                     Click="InboxRemove_Click" ToolTip="{Binding Tag.RemoveTip, ElementName=Row}" />
                         </Grid>
