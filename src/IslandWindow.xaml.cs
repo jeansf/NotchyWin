@@ -66,7 +66,7 @@ namespace NotchyWin
 
         // ocultar automaticamente: a pílula some e volta com o mouse no topo da tela
         readonly DispatcherTimer _autoHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-        bool _autoHidden;
+        bool _autoHidden, _peeking;
         DateTime _peekUntil, _maxCheckedAt;
         bool _maxCached;
         double _outsideSeconds;
@@ -167,7 +167,7 @@ namespace NotchyWin
             if (_inbox && !Shell.IsMouseOver && (DateTime.Now - _inboxOpenedAt).TotalMilliseconds > 800) CloseInbox();
             // um vídeo/jogo pode ter acabado de entrar em tela cheia: esconde o relógio na hora
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(CheckFullscreen));
-            if (_phase != Phase.Hidden || _resting)
+            if (_phase != Phase.Hidden || _resting || _peeking)
             {
                 Native.MakeTopmost(_hwnd);
                 // reafirma de novo logo depois: alguns jogos se colocam por cima um instante após ganhar o foco
@@ -318,6 +318,7 @@ namespace NotchyWin
             _gen++;
             _phase = Phase.Shown;
             _hover = false;
+            HidePeek();
             ProgressScale.ScaleX = 1;
             ClockPanel.IsHitTestVisible = false;
 
@@ -475,7 +476,7 @@ namespace NotchyWin
                     _overflow = 0;
                     _tick.Stop();
                     _topmost.Stop();
-                    Hide();
+                    HideOrPeek();
                 });
             });
         }
@@ -829,7 +830,7 @@ namespace NotchyWin
             CheckFullscreen();
             if (_inbox && _tab == "midia") UpdateMediaProgress();
             // segue o monitor ativo e reafirma "por cima de tudo"
-            if (_resting) PositionOnScreen();
+            if (_resting || _peeking) PositionOnScreen();
         }
 
         /// <summary>
@@ -921,7 +922,48 @@ namespace NotchyWin
         {
             if (_phase != Phase.Hidden || _inbox) return;
             if (PillWanted) EnterRest();
-            else FadeOutAndHide();
+            else if (_resting) FadeOutAndHide(); // no fim, HideOrPeek
+            else HideOrPeek();
+        }
+
+        /// <summary>Escondida pelo "ocultar automaticamente" (com algo para mostrar), fica o tracinho no topo.</summary>
+        bool PeekWanted => _history != null && _autoHidden && HasPillParts && !_fullscreen && !_closed;
+
+        /// <summary>
+        /// Some de vez, ou, escondida pelo "ocultar automaticamente", deixa só um tracinho discreto no topo
+        /// (PeekBar) para lembrar que o Notchy está ali, como a pílula do Dock escondido no DockWin.
+        /// O tracinho não segura cliques (fica fora do Shell, então a janela continua atravessável).
+        /// </summary>
+        void HideOrPeek()
+        {
+            if (_inbox || _resting || _phase != Phase.Hidden) return;
+            if (PeekWanted)
+            {
+                if (!IsVisible)
+                {
+                    Shell.BeginAnimation(OpacityProperty, null);
+                    Shell.Opacity = 0;
+                    PositionOnScreen();
+                    Show();
+                    PositionOnScreen();
+                }
+                Native.MakeTopmost(_hwnd);
+                if (!_peeking)
+                {
+                    _peeking = true;
+                    Anim(PeekBar, OpacityProperty, 1, 220, _soft);
+                }
+                return;
+            }
+            HidePeek();
+            if (IsVisible) Hide();
+        }
+
+        void HidePeek()
+        {
+            if (!_peeking) return;
+            _peeking = false;
+            Anim(PeekBar, OpacityProperty, 0, 120, _soft);
         }
 
         Size RestSize()
@@ -935,6 +977,7 @@ namespace NotchyWin
             if (_hwnd == IntPtr.Zero || _closed) return;
             int gen = ++_gen;
             _resting = true;
+            HidePeek();
             ClockPanel.IsHitTestVisible = true;
             CompactPanel.IsHitTestVisible = ExpandedPanel.IsHitTestVisible = InboxPanel.IsHitTestVisible = false;
             ProgressBar.Visibility = Visibility.Hidden;
@@ -983,7 +1026,7 @@ namespace NotchyWin
             Anim(Shell, OpacityProperty, 0, 200, _inOut, done: () =>
             {
                 if (gen != _gen || _phase != Phase.Hidden || _inbox || _resting) return;
-                Hide();
+                HideOrPeek();
             });
         }
 
@@ -1020,6 +1063,7 @@ namespace NotchyWin
             }
             _gen++;
             _inbox = true;
+            HidePeek();
             _inboxOpenedAt = DateTime.Now;
             _resting = false;
             _outsideSeconds = 0;
@@ -1186,7 +1230,8 @@ namespace NotchyWin
                 // encostou no topo, na faixa da pílula (um pouco mais larga, para achar fácil)
                 double half = (Math.Max(Shell.ActualWidth, 120) / 2 + 60) * s.Escala * scale;
                 double cx = m.Left + m.Width / 2.0;
-                bool atEdge = p.Y <= m.Top + Math.Max(2, 3 * scale) && Math.Abs(p.X - cx) <= half;
+                // (com o tracinho à mostra, a faixa dele também conta)
+                bool atEdge = p.Y <= m.Top + Math.Max(2, (_peeking ? 10 * s.Escala : 3) * scale) && Math.Abs(p.X - cx) <= half;
                 // já à mostra: fica enquanto o mouse estiver em cima ou perto
                 bool near = !_autoHidden && (_resting || _phase != Phase.Hidden) && DistanceToShell(p.X, p.Y) <= 24 * scale;
                 if (atEdge || near) _peekUntil = now.AddMilliseconds(700);

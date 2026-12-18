@@ -509,6 +509,11 @@
             <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
         </Grid.LayoutTransform>
 
+        <!-- Tracinho no topo com a pílula escondida pelo "ocultar automaticamente" (não recebe cliques) -->
+        <Border x:Name="PeekBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,3,0,0"
+                Width="64" Height="5" CornerRadius="2.5" Background="#B3000000" BorderBrush="#59FFFFFF" BorderThickness="1"
+                Opacity="0" IsHitTestVisible="False" />
+
         <!-- A ilha -->
         <Border x:Name="Shell"
                 VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,10,0,0"
