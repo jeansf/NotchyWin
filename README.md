@@ -46,7 +46,7 @@ As notificações do Windows aparecem numa "ilha" preta no topo da tela, no esti
 
 - **Transição suave**: quando chega notificação, a pílula estica com efeito de mola e os cartões entram um depois do outro, saindo de um leve desfoque.
 
-- **Relógio no topo**: quando não há notificação na tela, a ilha vira um relógio pequeno (com a data, se quiser) e um sininho com o número de não lidas. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, agrupadas por app (a mais recente em destaque), com botões para marcar tudo como lido, apagar tudo e abrir as configurações. As duas abas ficam no topo do painel.
+- **Relógio no topo**: quando não há notificação na tela, a ilha vira uma pílula pequena com a hora (e a data, se quiser) e um sininho com o número de não lidas. Cada parte (hora, sininho, mídia, área de transferência) liga e desliga sozinha; com todas desligadas a pílula some. Com **Ocultar automaticamente**, ela sobe e some (ou só quando há janela maximizada na tela) e volta quando o mouse encosta no topo da tela, em cima dela. Fora da ilha o mouse atravessa a janela: ícones e barras de título logo abaixo continuam clicáveis. Clique na hora ou na data para abrir o **calendário**, ou no sininho para ver as **notificações** ali mesmo, agrupadas por app (a mais recente em destaque), com botões para marcar tudo como lido, apagar tudo e abrir as configurações. As duas abas ficam no topo do painel.
 - Ilha animada no topo da tela, agrupada por app, que pausa com o mouse em cima.
 - **Som próprio**: um "plim" suave de duas notas, feito para o Notchy ([ouça aqui](docs/som-notchy.wav)). Dá para trocar pelo som do Windows ou por um `.wav` seu.
 - **Imagens das notificações**: a foto anexada (ex.: imagem enviada numa conversa) e a foto do contato aparecem na ilha e no painel.
@@ -126,7 +126,10 @@ Use *bandeja > Configurações…* para abrir a janela de configurações. Ao sa
 | `supressao` | `naoPerturbe` | `naoPerturbe` ou `remover` (veja abaixo) |
 | `limparCentral` | true | apaga da central do Windows o que já foi para o histórico |
 | `atualizarAutomaticamente` | true | procura versão nova no GitHub ao abrir e a cada 6 h e instala sozinho |
-| `relogio` | true | relógio pequeno no topo quando não há notificação (some em tela cheia); clique para abrir o painel |
+| `relogio` | true | hora na pílula do topo quando não há notificação (some em tela cheia); clique para o calendário. Desligada, as outras partes da pílula continuam |
+| `sininho` | true | sininho com as não lidas na pílula; clique para as notificações. Com hora, sininho, mídia e área de transferência desligados, a pílula some e o Notchy só aparece quando chega notificação |
+| `ocultarAutomaticamente` | false | a pílula some e volta quando o mouse encosta no topo da tela, em cima dela (notificações aparecem normalmente) |
+| `ocultarSoMaximizada` | true | com `ocultarAutomaticamente`: só some quando há uma janela maximizada (ou encaixada no topo) na tela dela |
 | `mostrarData` | false | mostra a data ao lado da hora (ex.: `ter 15 dez`) |
 | `midia` | true | com algo tocando, mostra a capa no relógio e a aba **Mídia** com os controles |
 | `areaTransferencia` | false | aba **Copiados** no painel com o histórico do que foi copiado (texto e imagens, até 50); desligar apaga o histórico |

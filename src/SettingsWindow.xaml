@@ -103,7 +103,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0">
                                     <TextBlock Text="Relógio no topo" Style="{StaticResource RowTitle}" />
-                                    <TextBlock Text="Um relógio pequeno fica sempre no topo (some em tela cheia). Clique na hora para abrir o calendário ou no sininho para ver as notificações." Style="{StaticResource RowDesc}" />
+                                    <TextBlock Text="A hora fica na pílula do topo (some em tela cheia). Clique nela para abrir o calendário. Desligada, as outras partes da pílula continuam; com todas desligadas, a pílula some." Style="{StaticResource RowDesc}" />
                                 </StackPanel>
                                 <CheckBox x:Name="Relogio" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
@@ -117,7 +117,16 @@
                                 <CheckBox x:Name="MostrarData" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
                             <Border Style="{StaticResource Divider}" />
-                            <Grid Style="{StaticResource Row}" IsEnabled="{Binding IsChecked, ElementName=Relogio}">
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Sininho das notificações" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Mostra o sininho com as não lidas na pílula. Clique nele para ver as notificações." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="Sininho" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}">
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0">
                                     <TextBlock Text="Controle de mídia" Style="{StaticResource RowTitle}" />
@@ -126,13 +135,31 @@
                                 <CheckBox x:Name="Midia" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
                             <Border Style="{StaticResource Divider}" />
-                            <Grid Style="{StaticResource Row}" IsEnabled="{Binding IsChecked, ElementName=Relogio}">
+                            <Grid Style="{StaticResource Row}">
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0">
                                     <TextBlock Text="Área de transferência" Style="{StaticResource RowTitle}" />
                                     <TextBlock Text="Guarda o que você copia (texto e imagens) numa aba do painel. Clique num item para copiar de novo. Senhas de gerenciadores que pedem sigilo não são guardadas." Style="{StaticResource RowDesc}" />
                                 </StackPanel>
                                 <CheckBox x:Name="AreaTransferencia" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Ocultar automaticamente" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="A pílula some e volta quando o mouse encosta no topo da tela, em cima dela. Notificações continuam aparecendo." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="OcultarAuto" Grid.Column="1" Style="{StaticResource Switch}" />
+                            </Grid>
+                            <Border Style="{StaticResource Divider}" />
+                            <Grid Style="{StaticResource Row}" IsEnabled="{Binding IsChecked, ElementName=OcultarAuto}">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Só com janela maximizada" Style="{StaticResource RowTitle}" />
+                                    <TextBlock Text="Com &quot;Ocultar automaticamente&quot;: a pílula só some quando há uma janela maximizada (ou encaixada no topo) na tela dela." Style="{StaticResource RowDesc}" />
+                                </StackPanel>
+                                <CheckBox x:Name="OcultarSoMaximizada" Grid.Column="1" Style="{StaticResource Switch}" />
                             </Grid>
                             <Border Style="{StaticResource Divider}" />
                             <Grid Style="{StaticResource Row}">

@@ -85,6 +85,65 @@ namespace NotchyWin
             }
             return false;
         }
+
+        /// <summary>
+        /// Há janela maximizada (ou encaixada pelo Windows encostando no topo) neste monitor? Usado pelo
+        /// "ocultar automaticamente" com "só com janela maximizada": é ela que fica por baixo da pílula.
+        /// </summary>
+        public static bool HasMaximizedOnMonitor(IntPtr self, RECT m)
+        {
+            for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, GW_HWNDNEXT))
+            {
+                if (h == self || !IsWindowVisible(h) || IsIconic(h)) continue;
+                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+
+                long ex = GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                if ((ex & (WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) != 0) continue; // overlays, menus, dicas
+
+                if (!GetWindowRect(h, out RECT r) || r.Width < 2 || r.Height < 2) continue;
+                long cx = ((long)r.Left + r.Right) / 2, cy = ((long)r.Top + r.Bottom) / 2;
+                if (cx < m.Left || cx >= m.Right || cy < m.Top || cy >= m.Bottom) continue; // outro monitor
+
+                var sb = new StringBuilder(64);
+                GetClassName(h, sb, sb.Capacity);
+                string cls = sb.ToString();
+                if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") continue;
+
+                if (IsZoomed(h)) return true;
+                if (r.Top <= m.Top + 16 && IsArranged(h)) return true; // metade/quarto de cima, layouts de encaixe
+            }
+            return false;
+        }
+
+        [DllImport("user32.dll", EntryPoint = "IsWindowArranged")] static extern bool IsWindowArrangedApi(IntPtr hwnd);
+        static bool _noArranged;
+
+        /// <summary>Janela encaixada pelo Windows (IsWindowArranged, Windows 10 2004+; sem ela, false).</summary>
+        static bool IsArranged(IntPtr h)
+        {
+            if (_noArranged) return false;
+            try { return IsWindowArrangedApi(h); }
+            catch (EntryPointNotFoundException) { _noArranged = true; return false; }
+        }
+
+        /// <summary>Posição do cursor em pixels físicos da tela.</summary>
+        public static POINT CursorPosition()
+        {
+            GetCursorPos(out POINT p);
+            return p;
+        }
+
+        /// <summary>
+        /// Liga/desliga "o mouse atravessa a janela" (WS_EX_TRANSPARENT). A janela da ilha é bem maior
+        /// que a ilha (sombra, espaço para crescer) e a sombra semitransparente seguraria os cliques.
+        /// </summary>
+        public static void SetClickThrough(IntPtr hwnd, bool on)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            long ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+            long want = on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT;
+            if (want != ex) SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(want));
+        }
         [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
         [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT pt, uint flags);

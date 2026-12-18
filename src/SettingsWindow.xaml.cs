@@ -32,6 +32,9 @@ namespace NotchyWin
             MostrarData.IsChecked = s.MostrarData;
             Midia.IsChecked = s.Midia;
             AreaTransferencia.IsChecked = s.AreaTransferencia;
+            Sininho.IsChecked = s.Sininho != false;
+            OcultarAuto.IsChecked = s.OcultarAutomaticamente;
+            OcultarSoMaximizada.IsChecked = s.OcultarSoMaximizada;
             VolumeSom.Value = s.VolumeSom;
             Escala.Value = s.Escala;
             MaxApps.Value = s.MaxAppsVisiveis;
@@ -57,6 +60,9 @@ namespace NotchyWin
             MostrarData = MostrarData.IsChecked == true,
             Midia = Midia.IsChecked == true,
             AreaTransferencia = AreaTransferencia.IsChecked == true,
+            Sininho = Sininho.IsChecked == true,
+            OcultarAutomaticamente = OcultarAuto.IsChecked == true,
+            OcultarSoMaximizada = OcultarSoMaximizada.IsChecked == true,
             VolumeSom = (int)Math.Round(VolumeSom.Value),
             Escala = Math.Round(Escala.Value, 2),
             MaxAppsVisiveis = (int)Math.Round(MaxApps.Value),

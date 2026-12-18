@@ -562,7 +562,7 @@
                                Margin="0,2,0,0" Visibility="Collapsed" />
                 </StackPanel>
 
-                <!-- Relógio em repouso: [data] hora | sininho. Cada parte abre a aba dela no painel -->
+                <!-- Pílula em repouso: mídia | [data] hora | copiados | sininho. Cada parte tem a sua opção e abre a aba dela no painel -->
                 <Grid x:Name="ClockPanel" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Opacity="0"
                       Background="Transparent" Cursor="Hand" IsHitTestVisible="False"
                       MouseLeftButtonUp="ClockPanel_MouseLeftButtonUp">
@@ -595,7 +595,7 @@
                             </StackPanel>
                         </Border>
                         <!-- data + hora: abre o calendário -->
-                        <Border Tag="calendario" Style="{StaticResource ClockPart}" ToolTip="Calendário">
+                        <Border x:Name="ClockTimePart" Tag="calendario" Style="{StaticResource ClockPart}" ToolTip="Calendário">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="ClockDate" Foreground="#FFA8A8AE" FontSize="12.5" VerticalAlignment="Center"
                                            Margin="0,0,7,0" Visibility="Collapsed" />

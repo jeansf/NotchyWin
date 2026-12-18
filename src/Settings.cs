@@ -21,7 +21,8 @@ namespace NotchyWin
             "supressao: \"naoPerturbe\" (recomendado: ligue o Não incomodar do Windows) ou \"remover\" (apaga a notificação nativa assim que chega; o banner do Windows pode piscar por um instante e ela some da central).",
             "limparCentral: depois que o Notchy guarda a notificação no histórico, ela é apagada da central do Windows.",
             "som / somEmTelaCheia: toca um som ao chegar notificação. tipoSom: \"notchy\" (som próprio, suave) ou \"windows\". volumeSom: 0 a 100 (50 = volume original do som). arquivoSom: caminho de um .wav seu (opcional; tem prioridade).",
-            "relogio: relógio pequeno sempre no topo; clique na data/hora para o calendário ou no sininho para as notificações (ler tudo, apagar tudo...). mostrarData: mostra a data ao lado da hora.",
+            "relogio: hora na pílula do topo (clique para o calendário). mostrarData: mostra a data ao lado da hora. sininho: sininho com as não lidas na pílula (clique para as notificações). A pílula mostra só as partes ligadas (hora, mídia, área de transferência, sininho); com todas desligadas ela some e o Notchy só aparece quando chega notificação.",
+            "ocultarAutomaticamente: a pílula some e volta quando o mouse encosta no topo da tela, em cima dela (notificações aparecem normalmente). ocultarSoMaximizada: com ocultarAutomaticamente, só some quando há uma janela maximizada (ou encaixada no topo) naquela tela.",
             "midia: com algo tocando (Spotify, navegador...), a pílula mostra a capa e o painel ganha a aba Mídia com os controles.",
             "areaTransferencia: guarda o que é copiado (texto e imagens, até 50 itens) na aba Área de transferência do painel; clique num item para copiar de novo. Desligado, o histórico é apagado.",
             "abrirAppAoClicar: clicar na notificação abre o app que a enviou.",
@@ -46,6 +47,10 @@ namespace NotchyWin
         [JsonPropertyName("volumeSom")] public int VolumeSom { get; set; } = 50;
         [JsonPropertyName("relogio")] public bool Relogio { get; set; } = true;
         [JsonPropertyName("mostrarData")] public bool MostrarData { get; set; } = false;
+        /// <summary>Sininho na pílula. Null = config antigo sem a chave: segue o "relogio" de antes (ver Normalize).</summary>
+        [JsonPropertyName("sininho")] public bool? Sininho { get; set; }
+        [JsonPropertyName("ocultarAutomaticamente")] public bool OcultarAutomaticamente { get; set; } = false;
+        [JsonPropertyName("ocultarSoMaximizada")] public bool OcultarSoMaximizada { get; set; } = true;
         [JsonPropertyName("midia")] public bool Midia { get; set; } = true;
         [JsonPropertyName("areaTransferencia")] public bool AreaTransferencia { get; set; } = false;
         [JsonPropertyName("arquivoSom")] public string ArquivoSom { get; set; } = "";
@@ -133,6 +138,8 @@ namespace NotchyWin
             Supressao = Pick(Supressao, "naoPerturbe", "naoPerturbe", "remover");
             TipoSom = Pick(TipoSom, "notchy", "notchy", "windows");
             VolumeSom = Math.Clamp(VolumeSom, 0, 100);
+            // antes o "relogio" desligava a pílula inteira (hora + sininho); quem tinha desligado continua sem o sininho
+            Sininho ??= Relogio;
             IgnorarApps ??= new List<string>();
             ArquivoSom ??= "";
         }

@@ -59,6 +59,16 @@ namespace NotchyWin
         bool _resting, _inbox, _fullscreen, _confirmDelete, _closed;
         Native.LowLevelMouseProc? _mouseProc;
         IntPtr _mouseHook;
+
+        // a janela é bem maior que a ilha (sombra, espaço para crescer): fora da ilha o mouse atravessa
+        readonly DispatcherTimer _hitTest = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        bool? _clickThrough;
+
+        // ocultar automaticamente: a pílula some e volta com o mouse no topo da tela
+        readonly DispatcherTimer _autoHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        bool _autoHidden;
+        DateTime _peekUntil, _maxCheckedAt;
+        bool _maxCached;
         double _outsideSeconds;
         DateTime _inboxOpenedAt;
 
@@ -89,6 +99,13 @@ namespace NotchyWin
             _clock.Tick += (_, _) => OnClockTick();
             _inboxWatch.Tick += (_, _) => OnInboxWatch();
             _confirmTimer.Tick += (_, _) => CancelConfirm();
+            _hitTest.Tick += (_, _) => UpdateClickThrough();
+            _autoHideTimer.Tick += (_, _) => OnAutoHideTick();
+            IsVisibleChanged += (_, _) =>
+            {
+                if (IsVisible) { _clickThrough = null; UpdateClickThrough(); _hitTest.Start(); }
+                else _hitTest.Stop();
+            };
             App.PausedChanged += OnPausedChanged; // bandeja, painel e DockWin mexem na mesma pausa
             ApplySettings();
             UpdatePauseUi();
@@ -102,6 +119,7 @@ namespace NotchyWin
             history.Changed += OnHistoryChanged;
             UpdateClockText();
             _clock.Start();
+            UpdateAutoHideTimer();
             UpdateIdle();
         }
 
@@ -110,6 +128,8 @@ namespace NotchyWin
             base.OnSourceInitialized(e);
             _hwnd = new WindowInteropHelper(this).Handle;
             Native.MakeNoActivateToolWindow(_hwnd);
+            Native.SetClickThrough(_hwnd, true); // até o mouse chegar na ilha
+            _clickThrough = true;
 
             // Quando o jogo (ou qualquer janela) ganha o foco, a ilha volta para cima na hora.
             _foregroundProc = (_, _, _, _, _, _, _) => OnForegroundChanged();
@@ -131,6 +151,8 @@ namespace NotchyWin
             _tick.Stop();
             _topmost.Stop();
             _pendingCheck.Stop();
+            _hitTest.Stop();
+            _autoHideTimer.Stop();
             Native.Unhook(_foregroundHook);
             _foregroundHook = IntPtr.Zero;
             App.PausedChanged -= OnPausedChanged;
@@ -182,7 +204,8 @@ namespace NotchyWin
             SetMedia(_mediaState); // opção "midia" pode ter mudado
             if (_clip != null) UpdateClipTab(); // opção "areaTransferencia" também
             UpdateShape();
-            UpdateClockText(); // liga/desliga a data
+            UpdateClockText(); // liga/desliga a data e as partes da pílula
+            UpdateAutoHideTimer();
             if (_resting) { _resting = false; Hide(); } // reposiciona com a escala nova
             UpdateIdle();
         }
@@ -422,7 +445,7 @@ namespace NotchyWin
             Anim(CompactPanel, OpacityProperty, 0, 140, _soft);
             Anim(ExpandedPanel, OpacityProperty, 0, 140, _soft);
 
-            if (ClockWanted)
+            if (PillWanted)
             {
                 // em vez de sumir, encolhe de volta para o relógio
                 After(130, gen, () =>
@@ -785,8 +808,20 @@ namespace NotchyWin
 
         // ------------------------------------------------------------------ relógio e painel
 
-        /// <summary>O relógio aparece quando não há notificação na tela (e some em tela cheia).</summary>
-        bool ClockWanted => _history != null && App.Settings.Relogio && !_fullscreen;
+        /// <summary>
+        /// A pílula (hora, mídia, área de transferência, sininho) aparece quando não há notificação na tela,
+        /// se alguma parte estiver ligada. Some em tela cheia e, com "ocultar automaticamente", fora do mouse.
+        /// </summary>
+        bool PillWanted => _history != null && HasPillParts && !_fullscreen && !_autoHidden;
+
+        bool HasPillParts
+        {
+            get
+            {
+                var s = App.Settings;
+                return s.Relogio || s.Sininho != false || HasMedia || HasClip;
+            }
+        }
 
         void OnClockTick()
         {
@@ -834,6 +869,9 @@ namespace NotchyWin
             ClockTime.Text = now.ToString("HH:mm");
             bool showDate = App.Settings.MostrarData;
             ClockDate.Visibility = showDate ? Visibility.Visible : Visibility.Collapsed;
+            // cada parte da pílula tem a sua opção; a hora desligada não leva as outras junto
+            ClockTimePart.Visibility = App.Settings.Relogio ? Visibility.Visible : Visibility.Collapsed;
+            ClockNotifPart.Visibility = App.Settings.Sininho != false ? Visibility.Visible : Visibility.Collapsed;
             // "seg 15 dez" (sem os pontos das abreviações)
             if (showDate)
                 ClockDate.Text = $"{PtBr.DateTimeFormat.GetAbbreviatedDayName(now.DayOfWeek).TrimEnd('.')} {now.Day} {PtBr.DateTimeFormat.GetAbbreviatedMonthName(now.Month).TrimEnd('.')}";
@@ -882,7 +920,7 @@ namespace NotchyWin
         void UpdateIdle()
         {
             if (_phase != Phase.Hidden || _inbox) return;
-            if (ClockWanted) EnterRest();
+            if (PillWanted) EnterRest();
             else FadeOutAndHide();
         }
 
@@ -1073,6 +1111,101 @@ namespace NotchyWin
             }
         }
 
+        /// <summary>Distância (pixels físicos) entre o ponto e a ilha; 0 = em cima dela.</summary>
+        double DistanceToShell(int x, int y)
+        {
+            try
+            {
+                if (!IsVisible || !Shell.IsVisible) return double.MaxValue;
+                var a = Shell.PointToScreen(new Point(0, 0));
+                var b = Shell.PointToScreen(new Point(Shell.ActualWidth, Shell.ActualHeight));
+                double dx = Math.Max(0, Math.Max(Math.Min(a.X, b.X) - x, x - Math.Max(a.X, b.X)));
+                double dy = Math.Max(0, Math.Max(Math.Min(a.Y, b.Y) - y, y - Math.Max(a.Y, b.Y)));
+                return Math.Sqrt(dx * dx + dy * dy);
+            }
+            catch
+            {
+                return double.MaxValue;
+            }
+        }
+
+        /// <summary>
+        /// Fora da ilha o mouse atravessa a janela (WS_EX_TRANSPARENT). Sem isso a sombra e o espaço
+        /// transparente em volta seguravam os cliques: ícones, abas e a barra de título de janelas logo
+        /// abaixo da ilha ficavam sem clique. Conferido a cada 40 ms enquanto a janela está à mostra.
+        /// </summary>
+        void UpdateClickThrough()
+        {
+            if (_hwnd == IntPtr.Zero || _closed) return;
+            var p = Native.CursorPosition();
+            bool over = Shell.Opacity > 0.05 && DistanceToShell(p.X, p.Y) <= 0;
+            bool through = !over;
+            if (_clickThrough == through) return;
+            _clickThrough = through;
+            Native.SetClickThrough(_hwnd, through);
+        }
+
+        // ------------------------------------------------------------------ ocultar automaticamente
+
+        void UpdateAutoHideTimer()
+        {
+            if (App.Settings.OcultarAutomaticamente && _history != null) _autoHideTimer.Start();
+            else
+            {
+                _autoHideTimer.Stop();
+                _autoHidden = false;
+            }
+        }
+
+        void OnAutoHideTick()
+        {
+            if (_closed) return;
+            bool hide = ShouldAutoHide();
+            if (hide == _autoHidden) return;
+            _autoHidden = hide;
+            UpdateIdle();
+        }
+
+        /// <summary>
+        /// Como o "ocultar automaticamente" do DockWin, mas no topo: a pílula some e volta quando o mouse
+        /// encosta na borda de cima da tela, na altura dela; fica enquanto o mouse estiver perto. Com
+        /// "só com janela maximizada", só some se houver janela maximizada (ou encaixada no topo) na tela.
+        /// Notificações e o painel aparecem normalmente.
+        /// </summary>
+        bool ShouldAutoHide()
+        {
+            var s = App.Settings;
+            if (!s.OcultarAutomaticamente || _inbox || _history == null) return false;
+
+            var (m, scale) = Native.GetTargetMonitor(s.Monitor == "principal");
+            var p = Native.CursorPosition();
+            var now = DateTime.UtcNow;
+            bool onMonitor = p.X >= m.Left && p.X < m.Right && p.Y >= m.Top && p.Y < m.Bottom;
+            if (onMonitor)
+            {
+                // encostou no topo, na faixa da pílula (um pouco mais larga, para achar fácil)
+                double half = (Math.Max(Shell.ActualWidth, 120) / 2 + 60) * s.Escala * scale;
+                double cx = m.Left + m.Width / 2.0;
+                bool atEdge = p.Y <= m.Top + Math.Max(2, 3 * scale) && Math.Abs(p.X - cx) <= half;
+                // já à mostra: fica enquanto o mouse estiver em cima ou perto
+                bool near = !_autoHidden && (_resting || _phase != Phase.Hidden) && DistanceToShell(p.X, p.Y) <= 24 * scale;
+                if (atEdge || near) _peekUntil = now.AddMilliseconds(700);
+            }
+            if (now < _peekUntil) return false;
+
+            if (s.OcultarSoMaximizada)
+            {
+                if ((now - _maxCheckedAt).TotalMilliseconds > 300)
+                {
+                    _maxCheckedAt = now;
+                    try { _maxCached = Native.HasMaximizedOnMonitor(_hwnd, m); }
+                    catch (Exception ex) { Log.Error(ex); _maxCached = false; }
+                }
+                if (!_maxCached) return false;
+            }
+            return true;
+        }
+
         public void CloseInbox()
         {
             if (!_inbox) return;
@@ -1083,7 +1216,8 @@ namespace NotchyWin
             CancelConfirm();
             InboxPanel.IsHitTestVisible = false;
             Anim(InboxPanel, OpacityProperty, 0, 120, _soft);
-            if (ClockWanted)
+            _autoHidden = ShouldAutoHide(); // acabou de fechar: não aparece só para sumir em seguida
+            if (PillWanted)
             {
                 EnterRest();
             }
@@ -1241,7 +1375,7 @@ namespace NotchyWin
             bool changed = ClockClip.Visibility != vis;
             TabClip.Visibility = ClockClip.Visibility = vis;
             UpdateTabLabels();
-            if (changed && _resting && !_inbox) EnterRest(); // a pílula muda de largura
+            if (changed) UpdateIdle(); // a pílula muda de largura (ou passa a ter/não ter o que mostrar)
             if (_inbox && _tab == "areatransferencia" && !HasClip) SelectTab("notificacoes");
         }
 
@@ -1351,9 +1485,9 @@ namespace NotchyWin
                 if (_tab == "midia" && !has) SelectTab("notificacoes");
                 else if (_tab == "midia") UpdateMediaPane();
             }
-            else if (_resting && hadMedia != has)
+            else if (hadMedia != has)
             {
-                EnterRest(); // a pílula muda de largura
+                UpdateIdle(); // a pílula muda de largura (ou passa a ter/não ter o que mostrar)
             }
         }
 
