@@ -67,6 +67,9 @@ namespace NotchyWin
         // ocultar automaticamente: a pílula some e volta com o mouse no topo da tela
         readonly DispatcherTimer _autoHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
         bool _autoHidden, _peeking;
+        // clique do meio ligou o ocultar: some na hora (mesmo com "só com janela maximizada") até o mouse
+        // trazer a pílula de volta; e só volta depois que o mouse sair da borda (estava em cima dela)
+        bool _manualHide, _waitLeaveEdge;
         DateTime _peekUntil, _maxCheckedAt;
         bool _maxCached;
         double _outsideSeconds;
@@ -752,6 +755,41 @@ namespace NotchyWin
             Disappear(); // botão direito = dispensar tudo
         }
 
+        /// <summary>
+        /// Clique do meio na ilha: liga/desliga o "ocultar automaticamente" (salvo na configuração).
+        /// Ao ligar, a pílula some na hora; desligado, ela volta e fica.
+        /// </summary>
+        void Shell_MouseUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle) return;
+            e.Handled = true;
+            ToggleAutoHide();
+        }
+
+        public void ToggleAutoHide()
+        {
+            if (_closed || _history == null) return;
+            bool on = !App.Settings.OcultarAutomaticamente;
+            App.Settings.OcultarAutomaticamente = on;
+            try { App.Settings.Save(); }
+            catch (Exception ex) { Log.Error(ex); }
+            UpdateAutoHideTimer();
+            if (on)
+            {
+                _manualHide = true;
+                _waitLeaveEdge = true;
+                _peekUntil = DateTime.MinValue;
+                _autoHidden = true; // antes de fechar o painel: o mouse está em cima, não conta como "perto"
+                if (_inbox) CloseInbox(); // fecha e já some (ShouldAutoHide vê _manualHide)
+                else UpdateIdle();
+            }
+            else
+            {
+                _manualHide = _waitLeaveEdge = false;
+                UpdateIdle();
+            }
+        }
+
         void Card_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
@@ -1198,6 +1236,7 @@ namespace NotchyWin
             {
                 _autoHideTimer.Stop();
                 _autoHidden = false;
+                _manualHide = _waitLeaveEdge = false;
             }
         }
 
@@ -1234,9 +1273,21 @@ namespace NotchyWin
                 bool atEdge = p.Y <= m.Top + Math.Max(2, (_peeking ? 10 * s.Escala : 3) * scale) && Math.Abs(p.X - cx) <= half;
                 // já à mostra: fica enquanto o mouse estiver em cima ou perto
                 bool near = !_autoHidden && (_resting || _phase != Phase.Hidden) && DistanceToShell(p.X, p.Y) <= 24 * scale;
+                // escondida pelo clique do meio: o mouse ainda está ali; só conta depois de sair da borda
+                if (_waitLeaveEdge)
+                {
+                    if (atEdge) atEdge = false;
+                    else _waitLeaveEdge = false;
+                }
                 if (atEdge || near) _peekUntil = now.AddMilliseconds(700);
             }
-            if (now < _peekUntil) return false;
+            else _waitLeaveEdge = false;
+            if (now < _peekUntil)
+            {
+                _manualHide = false; // voltou com o mouse: daqui em diante valem as regras normais
+                return false;
+            }
+            if (_manualHide) return true;
 
             if (s.OcultarSoMaximizada)
             {
